@@ -1,13 +1,26 @@
-.PHONY: test lint run seed
+VENV    := .venv
+PYTHON  := $(VENV)/bin/python
+PIP     := $(VENV)/bin/pip
+PYTEST  := $(VENV)/bin/pytest
+RUFF    := $(VENV)/bin/ruff
+UVICORN := $(VENV)/bin/uvicorn
+
+.PHONY: install test lint run seed
+
+install:
+	python3 -m venv $(VENV)
+	$(PIP) install --upgrade pip
+	$(PIP) install torch --index-url https://download.pytorch.org/whl/cu121
+	$(PIP) install -r requirements.txt
 
 test:
-	pytest tests/ -v
+	$(PYTEST) tests/ -v
 
 lint:
-	ruff check engine/ tests/
+	$(RUFF) check engine/ tests/
 
 run:
-	uvicorn engine.main:app --reload
+	$(UVICORN) engine.main:app --reload
 
 seed:
-	python -m engine.db.seed
+	$(PYTHON) -m engine.db.seed
