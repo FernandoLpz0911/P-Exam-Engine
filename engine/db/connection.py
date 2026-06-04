@@ -1,0 +1,25 @@
+import os
+import sqlite3
+from pathlib import Path
+
+SCHEMA_PATH = Path(__file__).parent / "schema.sql"
+
+
+def get_connection() -> sqlite3.Connection:
+    conn = sqlite3.connect(_db_path())
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    return conn
+
+
+def init_db() -> None:
+    path = _db_path()
+    db_dir = os.path.dirname(path)
+    if db_dir:
+        os.makedirs(db_dir, exist_ok=True)
+    with get_connection() as conn:
+        conn.executescript(SCHEMA_PATH.read_text())
+
+
+def _db_path() -> str:
+    return os.getenv("DB_PATH", "data/app.db")
