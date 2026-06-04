@@ -3,7 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
-from fsrs import Card as FsrsCard, Rating, Scheduler, State
+from fsrs import Card as FsrsCard
+from fsrs import Rating, Scheduler, State
 
 from engine.config import TARGET_RETENTION
 from engine.db.connection import get_connection

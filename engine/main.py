@@ -1,10 +1,13 @@
-from pydantic import BaseModel
+import json
+import secrets
 
 import torch
 from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
 
 from engine.db import dao
 from engine.db.connection import get_connection
+from engine.generation.base import generate, pick_ask
 from engine.scheduler import policy, store
 
 app = FastAPI(title="Exam Prep Engine", version="0.1.0")
@@ -26,12 +29,14 @@ class NextOut(BaseModel):
 
 class AnswerIn(BaseModel):
     item_id: int
-    grade: int  # 1=Again 2=Hard 3=Good 4=Easy
+    user_answer: str = ""          # chosen MC option or typed numeric
+    grade: int | None = None       # direct FSRS grade override (Phase 2 / testing)
     elapsed_ms: int = 0
 
 
 class AnswerOut(BaseModel):
     is_correct: bool | None
+    correct_answer: str | None
     next_review_at: str
 
 
@@ -91,12 +96,36 @@ def get_next(session_id: int) -> NextOut:
             choices=None,
             message="No concepts due. Check back later.",
         )
+
+    if concept.generator is not None:
+        gen_spec = concept.generator
+        ask, _ = pick_ask(gen_spec["params"]["ask"])
+        problem_seed = secrets.randbelow(2**31)
+        problem = generate(gen_spec["kind"], ask, gen_spec["params"], problem_seed)
+        item_id = dao.log_shown(
+            session_id=session_id,
+            concept_id=concept.id,
+            seed=problem_seed,
+            problem_kind=f"{gen_spec['kind']}:{ask}",
+            params_json=json.dumps(problem.params),
+            correct_answer=str(problem.correct_answer),
+        )
+        return NextOut(
+            item_id=item_id,
+            concept_id=concept.id,
+            concept_name=concept.name,
+            statement=problem.statement,
+            choices=problem.choices,
+            message=None,
+        )
+
+    # Null-generator concept (e.g. uv.pareto) — placeholder
     item_id = dao.log_shown(session_id, concept.id)
     return NextOut(
         item_id=item_id,
         concept_id=concept.id,
         concept_name=concept.name,
-        statement=f"{concept.name} — {concept.summary or ''}",
+        statement=f"{concept.name} — {concept.summary or '(review this concept)'}",
         choices=None,
         message=None,
     )
@@ -104,29 +133,51 @@ def get_next(session_id: int) -> NextOut:
 
 @app.post("/answer", response_model=AnswerOut)
 def post_answer(body: AnswerIn) -> AnswerOut:
-    if body.grade not in (1, 2, 3, 4):
-        raise HTTPException(status_code=422, detail="grade must be 1–4")
-
     concept_id = dao.get_interaction_concept(body.item_id)
     if concept_id is None:
         raise HTTPException(status_code=404, detail="item_id not found")
 
+    correct_answer_str = dao.get_interaction_correct_answer(body.item_id)
+
+    if body.grade is not None:
+        if body.grade not in (1, 2, 3, 4):
+            raise HTTPException(status_code=422, detail="grade must be 1–4")
+        grade = body.grade
+        is_correct = None
+    elif correct_answer_str and correct_answer_str != "N/A":
+        is_correct = _grade_answer(body.user_answer, correct_answer_str)
+        grade = 3 if is_correct else 1
+    else:
+        is_correct = None
+        grade = 3
+
     card_state = store.get_or_create(concept_id)
-    updated = store.apply_rating(card_state, body.grade)
+    updated = store.apply_rating(card_state, grade)
     store.save(updated)
 
     dao.log_answered(
         item_id=body.item_id,
-        user_answer=None,
-        is_correct=None,
-        grade=body.grade,
+        user_answer=body.user_answer or None,
+        is_correct=is_correct,
+        grade=grade,
         elapsed_ms=body.elapsed_ms,
     )
 
     return AnswerOut(
-        is_correct=None,
+        is_correct=is_correct,
+        correct_answer=correct_answer_str,
         next_review_at=updated.due.isoformat() if updated.due else "",
     )
+
+
+def _grade_answer(user_answer: str, correct_answer: str, tolerance: float = 1e-4) -> bool:
+    """Exact string match (MC) or float within tolerance (free-response)."""
+    if user_answer.strip() == correct_answer.strip():
+        return True
+    try:
+        return abs(float(user_answer) - float(correct_answer)) <= tolerance
+    except ValueError:
+        return False
 
 
 def _db_reachable() -> bool:

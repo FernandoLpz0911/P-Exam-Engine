@@ -2,7 +2,6 @@
 
 import importlib
 
-import pytest
 from fastapi.testclient import TestClient
 
 from engine.main import app

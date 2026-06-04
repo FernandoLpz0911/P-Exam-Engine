@@ -1,7 +1,6 @@
 """Phase 2 tests — FSRS scheduler, card state, mastery gate, policy, endpoints."""
 
-import os
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient

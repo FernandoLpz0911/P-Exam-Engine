@@ -142,3 +142,12 @@ def get_interaction_concept(item_id: int) -> str | None:
             "SELECT concept_id FROM interaction WHERE id = ?", (item_id,)
         ).fetchone()
     return row["concept_id"] if row else None
+
+
+def get_interaction_correct_answer(item_id: int) -> str | None:
+    """Return the stored correct_answer for a given interaction id."""
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT correct_answer FROM interaction WHERE id = ?", (item_id,)
+        ).fetchone()
+    return row["correct_answer"] if row else None
