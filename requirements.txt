@@ -8,6 +8,7 @@ fastapi>=0.110
 uvicorn[standard]>=0.29
 pydantic>=2.6
 httpx2
+fsrs
 
 sqlmodel>=0.0.16
 

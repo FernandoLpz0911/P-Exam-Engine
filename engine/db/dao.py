@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
 from engine.db.connection import get_connection
 
@@ -62,3 +63,82 @@ def get_concept(concept_id: str) -> Concept | None:
         generator=json.loads(row["generator_json"]) if row["generator_json"] else None,
         prerequisites=[r["prereq_id"] for r in prereq_rows],
     )
+
+
+def create_session() -> tuple[int, str]:
+    """Create a new study session. Returns (session_id, started_at ISO string)."""
+    now = datetime.now(timezone.utc).isoformat()
+    with get_connection() as conn:
+        cursor = conn.execute(
+            "INSERT INTO session (started_at) VALUES (?)", (now,)
+        )
+        return cursor.lastrowid, now
+
+
+def close_session(session_id: int) -> str:
+    """Mark a session as ended. Returns ended_at ISO string."""
+    now = datetime.now(timezone.utc).isoformat()
+    with get_connection() as conn:
+        conn.execute(
+            "UPDATE session SET ended_at = ? WHERE id = ?", (now, session_id)
+        )
+    return now
+
+
+def log_shown(
+    session_id: int,
+    concept_id: str,
+    seed: int = 0,
+    problem_kind: str = "placeholder",
+    params_json: str = "{}",
+    correct_answer: str = "N/A",
+) -> int:
+    """Insert an interaction row when a problem is served. Returns item_id."""
+    now = datetime.now(timezone.utc).isoformat()
+    with get_connection() as conn:
+        cursor = conn.execute(
+            """
+            INSERT INTO interaction
+                (session_id, concept_id, seed, problem_kind, params_json,
+                 correct_answer, shown_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (session_id, concept_id, seed, problem_kind, params_json, correct_answer, now),
+        )
+        return cursor.lastrowid
+
+
+def log_answered(
+    item_id: int,
+    user_answer: str | None,
+    is_correct: bool | None,
+    grade: int,
+    elapsed_ms: int,
+) -> None:
+    """Update an interaction row when the student answers."""
+    now = datetime.now(timezone.utc).isoformat()
+    with get_connection() as conn:
+        conn.execute(
+            """
+            UPDATE interaction
+            SET user_answer = ?, is_correct = ?, grade = ?, elapsed_ms = ?, answered_at = ?
+            WHERE id = ?
+            """,
+            (
+                user_answer,
+                int(is_correct) if is_correct is not None else None,
+                grade,
+                elapsed_ms,
+                now,
+                item_id,
+            ),
+        )
+
+
+def get_interaction_concept(item_id: int) -> str | None:
+    """Return the concept_id for a given interaction id."""
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT concept_id FROM interaction WHERE id = ?", (item_id,)
+        ).fetchone()
+    return row["concept_id"] if row else None

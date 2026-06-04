@@ -14,14 +14,15 @@ CREATE TABLE IF NOT EXISTS concept_prereq (
 );
 
 CREATE TABLE IF NOT EXISTS card_state (
-    concept_id     TEXT PRIMARY KEY REFERENCES concept(id),
-    stability      REAL NOT NULL DEFAULT 0,
-    difficulty     REAL NOT NULL DEFAULT 5,
-    last_review    TEXT,
-    due            TEXT,
-    reps           INTEGER NOT NULL DEFAULT 0,
-    lapses         INTEGER NOT NULL DEFAULT 0,
-    state          TEXT NOT NULL DEFAULT 'new'
+    concept_id  TEXT PRIMARY KEY REFERENCES concept(id),
+    stability   REAL,
+    difficulty  REAL,
+    last_review TEXT,
+    due         TEXT,
+    reps        INTEGER NOT NULL DEFAULT 0,
+    lapses      INTEGER NOT NULL DEFAULT 0,
+    step        INTEGER,
+    state       TEXT NOT NULL DEFAULT 'learning'
 );
 
 CREATE TABLE IF NOT EXISTS session (
