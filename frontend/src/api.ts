@@ -1,4 +1,4 @@
-import type { AnswerOut, CardState, DKTStatus, NextOut, TrainOut } from './types'
+import type { AnswerOut, CardState, DKTStatus, JournalStats, NextOut, ReadinessOut, SampleExamIn, TrainOut } from './types'
 
 const BASE = '/api'
 
@@ -35,4 +35,19 @@ export const api = {
 
   train: () =>
     post<TrainOut>('/train'),
+
+  getReadiness: (snapshot = false) =>
+    get<ReadinessOut>(`/readiness?snapshot=${snapshot}`),
+
+  getReadinessHistory: () =>
+    get<{ snapshots: { id: number; taken_at: string; score: number }[] }>('/readiness/history'),
+
+  getJournal: () =>
+    get<{ stats: JournalStats; sample_exams: Record<string, unknown>[]; recent_readiness: { score: number; taken_at: string }[] }>('/journal'),
+
+  postSampleExam: (body: SampleExamIn) =>
+    post<{ id: number; predicted: number | null }>('/sample-exam', body),
+
+  chartUrl: (kind: 'timeline' | 'category' | 'predicted-vs-actual') =>
+    `${BASE}/readiness/chart/${kind}`,
 }

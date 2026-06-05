@@ -141,14 +141,15 @@ and readiness update.
 
 Goal: a calibrated readiness score and a logged record that the tool worked.
 
-- [ ] **P7.1** `analytics/readiness.py`: combine DKT P(correct) × category bands × tiers
+- [x] **P7.1** `analytics/readiness.py`: combine DKT P(correct) × category bands × tiers
       → 0–1 score.
-- [ ] **P7.2** Calibrate the pass cutoff against SOA sample-exam scores; persist
-      `readiness_snapshot` over time.
-- [ ] **P7.3** `analytics/charts.py`: readiness-over-time, per-category mastery, study-time
-      vs. score (matplotlib).
-- [ ] **P7.4** Keep a study journal (auto from interaction log): hours, concepts covered,
-      sample-exam scores, predicted vs. actual.
+- [x] **P7.2** Calibrate the pass cutoff against SOA sample-exam scores; persist
+      `readiness_snapshot` over time. `POST /sample-exam` tags each exam with the
+      current predicted readiness for calibration.
+- [x] **P7.3** `analytics/charts.py`: readiness-over-time, per-category mastery,
+      predicted-vs-actual scatter (matplotlib PNG endpoints).
+- [x] **P7.4** Keep a study journal (auto from interaction log): hours, concepts covered,
+      sample-exam scores, predicted vs. actual. `GET /journal` endpoint.
 - [ ] **P7.5** Sit Exam P. Record the result. ✓ This closes the proof of concept.
 - [ ] **P7.6** (stretch) Ablation: FSRS-only vs FSRS+DKT selection on simulated and real
       data.

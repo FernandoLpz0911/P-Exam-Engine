@@ -1,21 +1,29 @@
 import json
 import secrets
+from contextlib import asynccontextmanager
 
 import torch
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from engine.analytics import charts, readiness as readiness_mod
 from engine.config import DKT_MIN_AUC, DKT_MIN_INTERACTIONS
 from engine.db import dao
-from engine.db.connection import get_connection
+from engine.db.connection import get_connection, init_db
 from engine.feedback.compose import compose_feedback
 from engine.generation.base import generate, pick_ask
 from engine.scheduler import policy, retry, store
 from engine.tracing import infer as dkt_infer
 from engine.tracing.train import train as dkt_train
 
-app = FastAPI(title="Exam Prep Engine", version="0.1.0")
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    init_db()
+    yield
+
+
+app = FastAPI(title="Exam Prep Engine", version="0.1.0", lifespan=_lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -259,6 +267,106 @@ def get_dkt_status() -> dict:
         "dkt_min_auc": DKT_MIN_AUC,
         "checkpoint": meta,
         "dkt_active": dkt_infer.dkt_is_active(),
+    }
+
+
+# ── Readiness (P7.1–P7.3) ─────────────────────────────────────────────────────
+
+class SampleExamIn(BaseModel):
+    score: float                    # fraction correct, 0–1
+    n_questions: int | None = None
+    passing_score: float = 0.70
+    notes: str | None = None
+
+
+@app.get("/readiness")
+def get_readiness(snapshot: bool = True) -> dict:
+    """Compute current readiness score. Optionally persist a snapshot."""
+    concepts = dao.get_all_concepts()
+    p_correct: dict[str, float] | None = None
+    if dkt_infer.dkt_is_active():
+        history = dao.get_interaction_history()
+        p_correct = dkt_infer.predict(history)
+
+    score, detail = readiness_mod.compute_readiness(concepts, p_correct)
+
+    if snapshot:
+        readiness_mod.save_snapshot(score, detail)
+
+    return {
+        "score": score,
+        "dkt_active": p_correct is not None,
+        "detail": detail,
+    }
+
+
+@app.get("/readiness/history")
+def get_readiness_history() -> dict:
+    return {"snapshots": readiness_mod.get_snapshots()}
+
+
+@app.get("/readiness/chart/timeline")
+def get_chart_timeline() -> object:
+    from fastapi.responses import Response
+    snapshots = readiness_mod.get_snapshots()
+    png = charts.readiness_over_time(snapshots)
+    return Response(content=png, media_type="image/png")
+
+
+@app.get("/readiness/chart/category")
+def get_chart_category() -> object:
+    from fastapi.responses import Response
+    concepts = dao.get_all_concepts()
+    p_correct: dict[str, float] | None = None
+    if dkt_infer.dkt_is_active():
+        history = dao.get_interaction_history()
+        p_correct = dkt_infer.predict(history)
+    _, detail = readiness_mod.compute_readiness(concepts, p_correct)
+    png = charts.category_mastery(detail)
+    return Response(content=png, media_type="image/png")
+
+
+@app.get("/readiness/chart/predicted-vs-actual")
+def get_chart_pva() -> object:
+    from fastapi.responses import Response
+    exams = dao.get_sample_exams()
+    png = charts.predicted_vs_actual(exams)
+    return Response(content=png, media_type="image/png")
+
+
+# ── Study journal (P7.4) ──────────────────────────────────────────────────────
+
+@app.post("/sample-exam")
+def post_sample_exam(body: SampleExamIn) -> dict:
+    """Record a sample exam result, tagging the current readiness prediction."""
+    predicted: float | None = None
+    if dkt_infer.dkt_is_active():
+        history = dao.get_interaction_history()
+        p_correct = dkt_infer.predict(history)
+        if p_correct:
+            score, _ = readiness_mod.compute_readiness(dao.get_all_concepts(), p_correct)
+            predicted = score
+
+    row_id = dao.log_sample_exam(
+        score=body.score,
+        n_questions=body.n_questions,
+        passing_score=body.passing_score,
+        predicted=predicted,
+        notes=body.notes,
+    )
+    return {"id": row_id, "predicted": predicted}
+
+
+@app.get("/journal")
+def get_journal() -> dict:
+    """Auto-generated study journal from interaction + sample exam logs."""
+    stats = dao.get_journal_stats()
+    exams = dao.get_sample_exams()
+    snapshots = readiness_mod.get_snapshots(limit=10)
+    return {
+        "stats": stats,
+        "sample_exams": exams,
+        "recent_readiness": snapshots,
     }
 
 

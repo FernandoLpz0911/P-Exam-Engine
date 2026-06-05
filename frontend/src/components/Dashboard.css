@@ -152,3 +152,119 @@
 .muted    { color: var(--muted); }
 .overdue  { color: var(--red); font-weight: 600; }
 .due-soon { color: var(--yellow); }
+
+/* Card */
+.db-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Top row */
+.db-top-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+@media (max-width: 600px) {
+  .db-top-row { grid-template-columns: 1fr; }
+}
+
+/* Gauge */
+.db-gauge-card { align-items: center; }
+.db-gauge { display: flex; justify-content: center; }
+
+.db-readiness-detail {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.db-cat-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.db-cat-name {
+  width: 90px;
+  color: var(--muted);
+  text-transform: capitalize;
+  flex-shrink: 0;
+}
+.db-cat-bar-wrap {
+  flex: 1;
+  height: 6px;
+  background: var(--surface2);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.db-cat-bar {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.4s;
+}
+.db-cat-pct {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  width: 30px;
+  text-align: right;
+}
+
+/* Stats */
+.db-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.db-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 60px;
+}
+.db-stat-val {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--accent);
+  font-family: var(--mono);
+}
+.db-stat-label {
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* Charts */
+.db-chart {
+  width: 100%;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  display: block;
+}
+
+/* Exam form */
+.db-exam-form {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.db-input {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  padding: 8px 12px;
+  font-size: 13px;
+  font-family: inherit;
+}
+.db-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}

@@ -182,6 +182,63 @@ def get_interaction_history(limit: int = 1000) -> list[tuple[str, bool]]:
     return [(row["concept_id"], bool(row["is_correct"])) for row in reversed(rows)]
 
 
+def log_sample_exam(
+    score: float,
+    n_questions: int | None = None,
+    passing_score: float = 0.70,
+    predicted: float | None = None,
+    notes: str | None = None,
+) -> int:
+    """Record a sample exam result. Returns the new row id."""
+    now = datetime.now(timezone.utc).isoformat()
+    with get_connection() as conn:
+        cur = conn.execute(
+            """INSERT INTO sample_exam
+               (taken_at, score, n_questions, passing_score, predicted, notes)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (now, score, n_questions, passing_score, predicted, notes),
+        )
+        return cur.lastrowid
+
+
+def get_sample_exams() -> list[dict]:
+    """Return all sample exam records, oldest first."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            "SELECT * FROM sample_exam ORDER BY id"
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_journal_stats() -> dict:
+    """Aggregate study stats from the interaction log."""
+    with get_connection() as conn:
+        total_answered = conn.execute(
+            "SELECT COUNT(*) AS n FROM interaction WHERE is_correct IS NOT NULL"
+        ).fetchone()["n"]
+        total_correct = conn.execute(
+            "SELECT COUNT(*) AS n FROM interaction WHERE is_correct = 1"
+        ).fetchone()["n"]
+        total_ms = conn.execute(
+            "SELECT COALESCE(SUM(elapsed_ms), 0) AS ms FROM interaction"
+        ).fetchone()["ms"]
+        sessions_done = conn.execute(
+            "SELECT COUNT(*) AS n FROM session WHERE ended_at IS NOT NULL"
+        ).fetchone()["n"]
+        concepts_touched = conn.execute(
+            "SELECT COUNT(DISTINCT concept_id) AS n FROM interaction "
+            "WHERE is_correct IS NOT NULL"
+        ).fetchone()["n"]
+    return {
+        "total_answered": total_answered,
+        "total_correct": total_correct,
+        "accuracy": round(total_correct / total_answered, 4) if total_answered else 0.0,
+        "total_hours": round(total_ms / 3_600_000, 2),
+        "sessions_completed": sessions_done,
+        "concepts_touched": concepts_touched,
+    }
+
+
 def count_answered_interactions() -> int:
     """Return total number of answered interactions (for DKT gate check)."""
     with get_connection() as conn:

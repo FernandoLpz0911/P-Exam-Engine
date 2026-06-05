@@ -55,5 +55,15 @@ CREATE TABLE IF NOT EXISTS readiness_snapshot (
     detail_json   TEXT
 );
 
+CREATE TABLE IF NOT EXISTS sample_exam (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    taken_at      TEXT NOT NULL,
+    score         REAL NOT NULL,        -- fraction correct, 0–1
+    n_questions   INTEGER,
+    passing_score REAL DEFAULT 0.70,    -- SOA passing threshold fraction
+    predicted     REAL,                 -- readiness score at time of exam
+    notes         TEXT
+);
+
 CREATE INDEX IF NOT EXISTS idx_interaction_concept ON interaction(concept_id);
 CREATE INDEX IF NOT EXISTS idx_interaction_session ON interaction(session_id);

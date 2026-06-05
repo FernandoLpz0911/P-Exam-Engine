@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
-import type { CardState, DKTStatus, TrainOut } from '../types'
+import type { CardState, DKTStatus, JournalStats, ReadinessOut, TrainOut } from '../types'
 import './Dashboard.css'
 
 function stateTag(state: string) {
@@ -26,27 +26,61 @@ function formatDue(due: string | null) {
   if (!due) return <span className="muted">—</span>
   const d = new Date(due)
   const now = new Date()
-  const diffMs = d.getTime() - now.getTime()
-  const diffH = diffMs / 3_600_000
+  const diffH = (d.getTime() - now.getTime()) / 3_600_000
   if (diffH < 0) return <span className="overdue">overdue</span>
   if (diffH < 24) return <span className="due-soon">{diffH.toFixed(1)}h</span>
   return <span className="muted">{Math.ceil(diffH / 24)}d</span>
 }
 
+function ReadinessGauge({ score }: { score: number }) {
+  const pct = Math.round(score * 100)
+  const color = score >= 0.70 ? 'var(--green)' : score >= 0.50 ? 'var(--yellow)' : 'var(--red)'
+  return (
+    <div className="db-gauge">
+      <svg viewBox="0 0 120 70" width="160">
+        <path d="M10,60 A50,50 0 0,1 110,60" fill="none" stroke="var(--surface2)" strokeWidth="10" strokeLinecap="round"/>
+        <path
+          d="M10,60 A50,50 0 0,1 110,60"
+          fill="none"
+          stroke={color}
+          strokeWidth="10"
+          strokeLinecap="round"
+          strokeDasharray={`${157 * score} 157`}
+        />
+        <text x="60" y="58" textAnchor="middle" fill={color} fontSize="18" fontWeight="700">{pct}%</text>
+        <text x="60" y="68" textAnchor="middle" fill="var(--muted)" fontSize="7">readiness</text>
+      </svg>
+    </div>
+  )
+}
+
 export default function Dashboard() {
   const [states, setStates] = useState<CardState[]>([])
   const [dkt, setDkt] = useState<DKTStatus | null>(null)
+  const [readiness, setReadiness] = useState<ReadinessOut | null>(null)
+  const [journal, setJournal] = useState<JournalStats | null>(null)
   const [training, setTraining] = useState(false)
   const [trainResult, setTrainResult] = useState<TrainOut | null>(null)
   const [loading, setLoading] = useState(true)
   const [sortKey, setSortKey] = useState<'state' | 'stability' | 'due' | 'reps'>('due')
+  const [examScore, setExamScore] = useState('')
+  const [examNotes, setExamNotes] = useState('')
+  const [examSubmitting, setExamSubmitting] = useState(false)
+  const [chartTs, setChartTs] = useState(Date.now())
 
   const refresh = async () => {
     setLoading(true)
     try {
-      const [{ states: s }, d] = await Promise.all([api.getState(), api.getDKTStatus()])
+      const [{ states: s }, d, r, j] = await Promise.all([
+        api.getState(),
+        api.getDKTStatus(),
+        api.getReadiness(false),
+        api.getJournal(),
+      ])
       setStates(s)
       setDkt(d)
+      setReadiness(r)
+      setJournal(j.stats)
     } finally {
       setLoading(false)
     }
@@ -66,6 +100,21 @@ export default function Dashboard() {
     }
   }
 
+  const handleSampleExam = async () => {
+    const score = parseFloat(examScore)
+    if (isNaN(score) || score < 0 || score > 1) return
+    setExamSubmitting(true)
+    try {
+      await api.postSampleExam({ score, notes: examNotes || undefined })
+      setExamScore('')
+      setExamNotes('')
+      setChartTs(Date.now())
+      await refresh()
+    } finally {
+      setExamSubmitting(false)
+    }
+  }
+
   const sorted = [...states].sort((a, b) => {
     if (sortKey === 'stability') return (b.stability ?? -1) - (a.stability ?? -1)
     if (sortKey === 'reps') return b.reps - a.reps
@@ -75,7 +124,6 @@ export default function Dashboard() {
       if (!b.due) return -1
       return new Date(a.due).getTime() - new Date(b.due).getTime()
     }
-    // state: overdue/learning first
     const order = { relearning: 0, learning: 1, new: 2, review: 3 }
     return (order[a.state as keyof typeof order] ?? 9) - (order[b.state as keyof typeof order] ?? 9)
   })
@@ -86,8 +134,99 @@ export default function Dashboard() {
 
   return (
     <div className="db-wrap">
-      {/* DKT Status */}
+
+      {/* Top row: gauge + journal stats */}
+      <div className="db-top-row">
+        <section className="db-card db-gauge-card">
+          <h2 className="db-heading">Readiness</h2>
+          {readiness && <ReadinessGauge score={readiness.score} />}
+          <div className="db-readiness-detail">
+            {readiness && Object.entries(readiness.detail).map(([cat, d]) => (
+              <div key={cat} className="db-cat-row">
+                <span className="db-cat-name">{cat}</span>
+                <div className="db-cat-bar-wrap">
+                  <div className="db-cat-bar" style={{ width: `${d.score * 100}%`,
+                    background: d.score >= 0.70 ? 'var(--green)' : d.score >= 0.50 ? 'var(--yellow)' : 'var(--red)'
+                  }} />
+                </div>
+                <span className="db-cat-pct">{Math.round(d.score * 100)}%</span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="db-card db-stats-card">
+          <h2 className="db-heading">Study Stats</h2>
+          {loading || !journal ? <div className="muted">Loading…</div> : (
+            <div className="db-stats">
+              <div className="db-stat"><span className="db-stat-val">{journal.total_answered}</span><span className="db-stat-label">answered</span></div>
+              <div className="db-stat"><span className="db-stat-val">{Math.round(journal.accuracy * 100)}%</span><span className="db-stat-label">accuracy</span></div>
+              <div className="db-stat"><span className="db-stat-val">{journal.total_hours}h</span><span className="db-stat-label">studied</span></div>
+              <div className="db-stat"><span className="db-stat-val">{journal.sessions_completed}</span><span className="db-stat-label">sessions</span></div>
+              <div className="db-stat"><span className="db-stat-val">{journal.concepts_touched}</span><span className="db-stat-label">concepts touched</span></div>
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Charts */}
       <section className="db-section">
+        <h2 className="db-heading">Readiness Over Time</h2>
+        <img
+          className="db-chart"
+          src={`${api.chartUrl('timeline')}?t=${chartTs}`}
+          alt="Readiness over time"
+          onLoad={() => {}}
+        />
+      </section>
+
+      <section className="db-section">
+        <h2 className="db-heading">Per-Category Mastery</h2>
+        <img
+          className="db-chart"
+          src={`${api.chartUrl('category')}?t=${chartTs}`}
+          alt="Category mastery"
+        />
+      </section>
+
+      {/* Sample exam entry */}
+      <section className="db-card">
+        <h2 className="db-heading">Log Sample Exam</h2>
+        <div className="db-exam-form">
+          <input
+            className="db-input"
+            type="number"
+            min="0" max="1" step="0.01"
+            placeholder="Score (0–1, e.g. 0.72)"
+            value={examScore}
+            onChange={(e) => setExamScore(e.target.value)}
+          />
+          <input
+            className="db-input"
+            type="text"
+            placeholder="Notes (optional)"
+            value={examNotes}
+            onChange={(e) => setExamNotes(e.target.value)}
+          />
+          <button
+            className="btn-primary"
+            onClick={handleSampleExam}
+            disabled={examSubmitting || !examScore}
+          >
+            {examSubmitting ? 'Saving…' : 'Log exam'}
+          </button>
+        </div>
+        <div className="db-section" style={{ marginTop: 12 }}>
+          <img
+            className="db-chart"
+            src={`${api.chartUrl('predicted-vs-actual')}?t=${chartTs}`}
+            alt="Predicted vs actual"
+          />
+        </div>
+      </section>
+
+      {/* DKT Status */}
+      <section className="db-card">
         <h2 className="db-heading">DKT Status</h2>
         {loading ? <div className="muted">Loading…</div> : dkt && (
           <div className="db-dkt">
@@ -110,16 +249,8 @@ export default function Dashboard() {
                 <span>{dkt.checkpoint.val_auc.toFixed(3)} (epoch {dkt.checkpoint.epoch})</span>
               </div>
             )}
-            <div className="db-dkt-row">
-              <span className="db-dkt-label">AUC gate</span>
-              <span className="muted">≥ {dkt.dkt_min_auc}</span>
-            </div>
             <div className="db-train-row">
-              <button
-                className="btn-ghost"
-                onClick={handleTrain}
-                disabled={training}
-              >
+              <button className="btn-ghost" onClick={handleTrain} disabled={training}>
                 {training ? 'Training…' : 'Train DKT'}
               </button>
               {trainResult && (
@@ -150,7 +281,6 @@ export default function Dashboard() {
             <option value="reps">Sort: reps</option>
           </select>
         </div>
-
         {loading ? (
           <div className="muted">Loading…</div>
         ) : (

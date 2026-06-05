@@ -37,6 +37,32 @@ export interface DKTStatus {
   dkt_active: boolean
 }
 
+export interface ReadinessOut {
+  score: number
+  dkt_active: boolean
+  detail: Record<string, {
+    score: number
+    band_weight: number
+    concepts: { id: string; name: string; p_correct: number }[]
+  }>
+}
+
+export interface JournalStats {
+  total_answered: number
+  total_correct: number
+  accuracy: number
+  total_hours: number
+  sessions_completed: number
+  concepts_touched: number
+}
+
+export interface SampleExamIn {
+  score: number
+  n_questions?: number
+  passing_score?: number
+  notes?: string
+}
+
 export interface TrainOut {
   val_auc: number | null
   best_epoch: number | null
