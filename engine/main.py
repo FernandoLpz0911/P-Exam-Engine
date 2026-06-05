@@ -17,17 +17,20 @@ from engine.scheduler import policy, retry, store
 from engine.tracing import infer as dkt_infer
 from engine.tracing.train import train as dkt_train
 
+
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
     init_db()
     yield
 
 
-app = FastAPI(title="Exam Prep Engine", version="0.1.0", lifespan=_lifespan)
+app = FastAPI(
+    title="Exam Prep Engine", version="0.1.0", lifespan=_lifespan
+)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],  # Vite dev server
+    allow_origins=["http://localhost:5173"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -49,8 +52,8 @@ class NextOut(BaseModel):
 
 class AnswerIn(BaseModel):
     item_id: int
-    user_answer: str = ""          # chosen MC option or typed numeric
-    grade: int | None = None       # direct FSRS grade override (Phase 2 / testing)
+    user_answer: str = ""
+    grade: int | None = None
     elapsed_ms: int = 0
 
 
@@ -94,6 +97,23 @@ def get_concepts() -> dict:
     }
 
 
+@app.get("/concept/{concept_id}")
+def get_concept(concept_id: str) -> dict:
+    """Return concept metadata and theory content."""
+    concept = dao.get_concept(concept_id)
+    if concept is None:
+        raise HTTPException(status_code=404, detail="concept not found")
+    return {
+        "id": concept.id,
+        "name": concept.name,
+        "category": concept.category,
+        "exam_weight_tier": concept.exam_weight_tier,
+        "summary": concept.summary,
+        "prerequisites": concept.prerequisites,
+        "theory_md": concept.theory_md,
+    }
+
+
 @app.post("/session", response_model=SessionOut)
 def create_session() -> SessionOut:
     session_id, started_at = dao.create_session()
@@ -129,14 +149,20 @@ def get_next(session_id: int) -> NextOut:
         gen_spec = concept.generator
         ask, _ = pick_ask(gen_spec["params"]["ask"])
         problem_seed = secrets.randbelow(2**31)
-        problem = generate(gen_spec["kind"], ask, gen_spec["params"], problem_seed)
+        problem = generate(
+            gen_spec["kind"], ask, gen_spec["params"], problem_seed
+        )
+        ca = problem.correct_answer
+        correct_answer_str = (
+            f"{ca:.4f}" if isinstance(ca, (int, float)) else str(ca)
+        )
         item_id = dao.log_shown(
             session_id=session_id,
             concept_id=concept.id,
             seed=problem_seed,
             problem_kind=f"{gen_spec['kind']}:{ask}",
             params_json=json.dumps(problem.params),
-            correct_answer=f"{problem.correct_answer:.4f}" if isinstance(problem.correct_answer, (int, float)) else str(problem.correct_answer),
+            correct_answer=correct_answer_str,
         )
         return NextOut(
             item_id=item_id,
@@ -147,13 +173,16 @@ def get_next(session_id: int) -> NextOut:
             message=None,
         )
 
-    # Null-generator concept (e.g. uv.pareto) — placeholder
+    # Null-generator concept — placeholder
     item_id = dao.log_shown(session_id, concept.id)
     return NextOut(
         item_id=item_id,
         concept_id=concept.id,
         concept_name=concept.name,
-        statement=f"{concept.name} — {concept.summary or '(review this concept)'}",
+        statement=(
+            f"{concept.name} — "
+            f"{concept.summary or '(review this concept)'}"
+        ),
         choices=None,
         message=None,
     )
@@ -169,7 +198,9 @@ def post_answer(body: AnswerIn) -> AnswerOut:
 
     if body.grade is not None:
         if body.grade not in (1, 2, 3, 4):
-            raise HTTPException(status_code=422, detail="grade must be 1–4")
+            raise HTTPException(
+                status_code=422, detail="grade must be 1–4"
+            )
         grade = body.grade
         is_correct = None
     elif correct_answer_str and correct_answer_str != "N/A":
@@ -226,8 +257,9 @@ class TrainOut(BaseModel):
 @app.post("/train", response_model=TrainOut)
 def post_train() -> TrainOut:
     result = dkt_train()
+    val_auc = result.get("val_auc")
     return TrainOut(
-        val_auc=result.get("val_auc") if result.get("val_auc") == result.get("val_auc") else None,
+        val_auc=val_auc if val_auc == val_auc else None,  # NaN check
         best_epoch=result.get("best_epoch"),
         n_interactions=result["n_interactions"],
         epochs_run=result["epochs_run"],
@@ -270,10 +302,10 @@ def get_dkt_status() -> dict:
     }
 
 
-# ── Readiness (P7.1–P7.3) ─────────────────────────────────────────────────────
+# ── Readiness (P7.1–P7.3) ────────────────────────────────────────────────────
 
 class SampleExamIn(BaseModel):
-    score: float                    # fraction correct, 0–1
+    score: float
     n_questions: int | None = None
     passing_score: float = 0.70
     notes: str | None = None
@@ -334,17 +366,18 @@ def get_chart_pva() -> object:
     return Response(content=png, media_type="image/png")
 
 
-# ── Study journal (P7.4) ──────────────────────────────────────────────────────
+# ── Study journal (P7.4) ─────────────────────────────────────────────────────
 
 @app.post("/sample-exam")
 def post_sample_exam(body: SampleExamIn) -> dict:
-    """Record a sample exam result, tagging the current readiness prediction."""
+    """Record sample exam, tagging current readiness prediction."""
     predicted: float | None = None
     if dkt_infer.dkt_is_active():
         history = dao.get_interaction_history()
         p_correct = dkt_infer.predict(history)
         if p_correct:
-            score, _ = readiness_mod.compute_readiness(dao.get_all_concepts(), p_correct)
+            concepts = dao.get_all_concepts()
+            score, _ = readiness_mod.compute_readiness(concepts, p_correct)
             predicted = score
 
     row_id = dao.log_sample_exam(
@@ -370,7 +403,7 @@ def get_journal() -> dict:
     }
 
 
-# ── Ablation (P7.6) ───────────────────────────────────────────────────────────
+# ── Ablation (P7.6) ──────────────────────────────────────────────────────────
 
 @app.post("/ablation")
 def post_ablation(
@@ -380,7 +413,7 @@ def post_ablation(
     n_epochs: int = 30,
     seed: int = 42,
 ) -> dict:
-    """Run ablation study (takes ~30–120s). Returns FSRS-only vs DKT-hybrid curves."""
+    """Run ablation study. Returns FSRS-only vs DKT-hybrid curves."""
     from engine.analytics.ablation import run_ablation
     return run_ablation(
         n_warmup_sessions=n_warmup_sessions,
@@ -397,12 +430,18 @@ def post_ablation_chart() -> object:
     from fastapi.responses import Response
     from engine.analytics.ablation import run_ablation
     result = run_ablation()
-    png = charts.ablation_comparison(result["fsrs_only"], result["dkt_hybrid"])
+    png = charts.ablation_comparison(
+        result["fsrs_only"], result["dkt_hybrid"]
+    )
     return Response(content=png, media_type="image/png")
 
 
-def _grade_answer(user_answer: str, correct_answer: str, tolerance: float = 1e-4) -> bool:
-    """Exact string match (MC) or float within tolerance (free-response)."""
+def _grade_answer(
+    user_answer: str,
+    correct_answer: str,
+    tolerance: float = 1e-4,
+) -> bool:
+    """Exact string match (MC) or float within tolerance (numeric)."""
     if user_answer.strip() == correct_answer.strip():
         return True
     try:

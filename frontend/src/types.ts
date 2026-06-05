@@ -63,6 +63,16 @@ export interface SampleExamIn {
   notes?: string
 }
 
+export interface ConceptDetail {
+  id: string
+  name: string
+  category: string
+  exam_weight_tier: number
+  summary: string | null
+  prerequisites: string[]
+  theory_md: string | null
+}
+
 export interface TrainOut {
   val_auc: number | null
   best_epoch: number | null

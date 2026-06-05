@@ -4,7 +4,8 @@ CREATE TABLE IF NOT EXISTS concept (
     category          TEXT NOT NULL,
     exam_weight_tier  INTEGER NOT NULL,
     summary           TEXT,
-    generator_json    TEXT
+    generator_json    TEXT,
+    theory_md         TEXT
 );
 
 CREATE TABLE IF NOT EXISTS concept_prereq (

@@ -1,3 +1,4 @@
+"""Data-access layer — all SQLite reads/writes go through here."""
 from __future__ import annotations
 
 import json
@@ -9,6 +10,8 @@ from engine.db.connection import get_connection
 
 @dataclass
 class Concept:
+    """One node in the concept graph."""
+
     id: str
     name: str
     category: str
@@ -16,33 +19,48 @@ class Concept:
     summary: str | None
     generator: dict | None
     prerequisites: list[str]
+    theory_md: str | None = None
+
+
+def _row_to_concept(row: object, prereqs: list[str]) -> Concept:
+    return Concept(
+        id=row["id"],
+        name=row["name"],
+        category=row["category"],
+        exam_weight_tier=row["exam_weight_tier"],
+        summary=row["summary"],
+        generator=(
+            json.loads(row["generator_json"])
+            if row["generator_json"]
+            else None
+        ),
+        prerequisites=prereqs,
+        theory_md=row["theory_md"] if "theory_md" in row.keys() else None,
+    )
 
 
 def get_all_concepts() -> list[Concept]:
-    """Return all concepts with their prerequisite lists. Two queries total."""
+    """Return all concepts with prerequisite lists. Two queries total."""
     with get_connection() as conn:
-        concept_rows = conn.execute("SELECT * FROM concept ORDER BY id").fetchall()
-        prereq_rows = conn.execute("SELECT * FROM concept_prereq").fetchall()
+        concept_rows = conn.execute(
+            "SELECT * FROM concept ORDER BY id"
+        ).fetchall()
+        prereq_rows = conn.execute(
+            "SELECT * FROM concept_prereq"
+        ).fetchall()
 
     prereqs: dict[str, list[str]] = {}
     for row in prereq_rows:
         prereqs.setdefault(row["concept_id"], []).append(row["prereq_id"])
 
     return [
-        Concept(
-            id=row["id"],
-            name=row["name"],
-            category=row["category"],
-            exam_weight_tier=row["exam_weight_tier"],
-            summary=row["summary"],
-            generator=json.loads(row["generator_json"]) if row["generator_json"] else None,
-            prerequisites=prereqs.get(row["id"], []),
-        )
+        _row_to_concept(row, prereqs.get(row["id"], []))
         for row in concept_rows
     ]
 
 
 def get_concept(concept_id: str) -> Concept | None:
+    """Return a single concept with prerequisites, or None if not found."""
     with get_connection() as conn:
         row = conn.execute(
             "SELECT * FROM concept WHERE id = ?", (concept_id,)
@@ -54,19 +72,11 @@ def get_concept(concept_id: str) -> Concept | None:
             (concept_id,),
         ).fetchall()
 
-    return Concept(
-        id=row["id"],
-        name=row["name"],
-        category=row["category"],
-        exam_weight_tier=row["exam_weight_tier"],
-        summary=row["summary"],
-        generator=json.loads(row["generator_json"]) if row["generator_json"] else None,
-        prerequisites=[r["prereq_id"] for r in prereq_rows],
-    )
+    return _row_to_concept(row, [r["prereq_id"] for r in prereq_rows])
 
 
 def create_session() -> tuple[int, str]:
-    """Create a new study session. Returns (session_id, started_at ISO string)."""
+    """Create a new study session. Returns (session_id, started_at ISO)."""
     now = datetime.now(timezone.utc).isoformat()
     with get_connection() as conn:
         cursor = conn.execute(
@@ -76,11 +86,12 @@ def create_session() -> tuple[int, str]:
 
 
 def close_session(session_id: int) -> str:
-    """Mark a session as ended. Returns ended_at ISO string."""
+    """Mark session ended. Returns ended_at ISO string."""
     now = datetime.now(timezone.utc).isoformat()
     with get_connection() as conn:
         conn.execute(
-            "UPDATE session SET ended_at = ? WHERE id = ?", (now, session_id)
+            "UPDATE session SET ended_at = ? WHERE id = ?",
+            (now, session_id),
         )
     return now
 
@@ -93,7 +104,7 @@ def log_shown(
     params_json: str = "{}",
     correct_answer: str = "N/A",
 ) -> int:
-    """Insert an interaction row when a problem is served. Returns item_id."""
+    """Insert interaction row when problem is served. Returns item_id."""
     now = datetime.now(timezone.utc).isoformat()
     with get_connection() as conn:
         cursor = conn.execute(
@@ -103,7 +114,15 @@ def log_shown(
                  correct_answer, shown_at)
             VALUES (?, ?, ?, ?, ?, ?, ?)
             """,
-            (session_id, concept_id, seed, problem_kind, params_json, correct_answer, now),
+            (
+                session_id,
+                concept_id,
+                seed,
+                problem_kind,
+                params_json,
+                correct_answer,
+                now,
+            ),
         )
         return cursor.lastrowid
 
@@ -115,13 +134,14 @@ def log_answered(
     grade: int,
     elapsed_ms: int,
 ) -> None:
-    """Update an interaction row when the student answers."""
+    """Update interaction row when student answers."""
     now = datetime.now(timezone.utc).isoformat()
     with get_connection() as conn:
         conn.execute(
             """
             UPDATE interaction
-            SET user_answer = ?, is_correct = ?, grade = ?, elapsed_ms = ?, answered_at = ?
+            SET user_answer = ?, is_correct = ?, grade = ?,
+                elapsed_ms = ?, answered_at = ?
             WHERE id = ?
             """,
             (
@@ -136,7 +156,7 @@ def log_answered(
 
 
 def get_interaction_concept(item_id: int) -> str | None:
-    """Return the concept_id for a given interaction id."""
+    """Return concept_id for a given interaction id."""
     with get_connection() as conn:
         row = conn.execute(
             "SELECT concept_id FROM interaction WHERE id = ?", (item_id,)
@@ -145,10 +165,11 @@ def get_interaction_concept(item_id: int) -> str | None:
 
 
 def get_interaction_correct_answer(item_id: int) -> str | None:
-    """Return the stored correct_answer for a given interaction id."""
+    """Return stored correct_answer for a given interaction id."""
     with get_connection() as conn:
         row = conn.execute(
-            "SELECT correct_answer FROM interaction WHERE id = ?", (item_id,)
+            "SELECT correct_answer FROM interaction WHERE id = ?",
+            (item_id,),
         ).fetchone()
     return row["correct_answer"] if row else None
 
@@ -168,8 +189,10 @@ def get_interaction_details(item_id: int) -> dict | None:
     }
 
 
-def get_interaction_history(limit: int = 1000) -> list[tuple[str, bool]]:
-    """Return recent (concept_id, is_correct) pairs for DKT inference, oldest first."""
+def get_interaction_history(
+    limit: int = 1000,
+) -> list[tuple[str, bool]]:
+    """Return recent (concept_id, is_correct) pairs for DKT, oldest first."""
     with get_connection() as conn:
         rows = conn.execute(
             """
@@ -179,7 +202,10 @@ def get_interaction_history(limit: int = 1000) -> list[tuple[str, bool]]:
             """,
             (limit,),
         ).fetchall()
-    return [(row["concept_id"], bool(row["is_correct"])) for row in reversed(rows)]
+    return [
+        (row["concept_id"], bool(row["is_correct"]))
+        for row in reversed(rows)
+    ]
 
 
 def log_sample_exam(
@@ -189,7 +215,7 @@ def log_sample_exam(
     predicted: float | None = None,
     notes: str | None = None,
 ) -> int:
-    """Record a sample exam result. Returns the new row id."""
+    """Record a sample exam result. Returns new row id."""
     now = datetime.now(timezone.utc).isoformat()
     with get_connection() as conn:
         cur = conn.execute(
@@ -214,7 +240,8 @@ def get_journal_stats() -> dict:
     """Aggregate study stats from the interaction log."""
     with get_connection() as conn:
         total_answered = conn.execute(
-            "SELECT COUNT(*) AS n FROM interaction WHERE is_correct IS NOT NULL"
+            "SELECT COUNT(*) AS n FROM interaction "
+            "WHERE is_correct IS NOT NULL"
         ).fetchone()["n"]
         total_correct = conn.execute(
             "SELECT COUNT(*) AS n FROM interaction WHERE is_correct = 1"
@@ -232,7 +259,11 @@ def get_journal_stats() -> dict:
     return {
         "total_answered": total_answered,
         "total_correct": total_correct,
-        "accuracy": round(total_correct / total_answered, 4) if total_answered else 0.0,
+        "accuracy": (
+            round(total_correct / total_answered, 4)
+            if total_answered
+            else 0.0
+        ),
         "total_hours": round(total_ms / 3_600_000, 2),
         "sessions_completed": sessions_done,
         "concepts_touched": concepts_touched,
@@ -240,9 +271,10 @@ def get_journal_stats() -> dict:
 
 
 def count_answered_interactions() -> int:
-    """Return total number of answered interactions (for DKT gate check)."""
+    """Return total answered interactions (for DKT gate check)."""
     with get_connection() as conn:
         row = conn.execute(
-            "SELECT COUNT(*) AS n FROM interaction WHERE is_correct IS NOT NULL"
+            "SELECT COUNT(*) AS n FROM interaction "
+            "WHERE is_correct IS NOT NULL"
         ).fetchone()
     return row["n"] if row else 0

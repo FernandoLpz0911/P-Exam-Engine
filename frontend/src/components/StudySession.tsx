@@ -5,14 +5,78 @@ import type { AnswerOut, NextOut } from '../types'
 import './StudySession.css'
 
 function renderMath(text: string): string {
-  // Replace $...$ inline math with rendered KaTeX
-  return text.replace(/\$([^$]+)\$/g, (_match, expr: string) => {
+  // display math $$...$$ first
+  let out = text.replace(/\$\$([^$]+)\$\$/g, (_m, expr: string) => {
+    try {
+      return katex.renderToString(expr, { throwOnError: false, displayMode: true })
+    } catch { return expr }
+  })
+  // inline math $...$
+  out = out.replace(/\$([^$\n]+)\$/g, (_m, expr: string) => {
     try {
       return katex.renderToString(expr, { throwOnError: false })
-    } catch {
-      return expr
-    }
+    } catch { return expr }
   })
+  return out
+}
+
+function renderTheory(md: string): string {
+  const lines = md.split('\n')
+  const html: string[] = []
+  let inTable = false
+
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i]
+    const line = raw.trim()
+
+    if (line === '') {
+      if (inTable) { html.push('</tbody></table>'); inTable = false }
+      html.push('<br/>')
+      continue
+    }
+
+    // heading ##
+    if (line.startsWith('## ')) {
+      const content = inlineMd(line.slice(3))
+      html.push(`<h3 class="theory-h">${content}</h3>`)
+      continue
+    }
+
+    // table row |...|
+    if (line.startsWith('|')) {
+      const cells = line.split('|').slice(1, -1).map(c => c.trim())
+      // separator row (---|---)
+      if (cells.every(c => /^[-: ]+$/.test(c))) {
+        if (!inTable) { html.push('<table class="theory-table"><tbody>') ; inTable = true }
+        continue
+      }
+      if (!inTable) { html.push('<table class="theory-table"><tbody>'); inTable = true }
+      const tag = (i === 0 || lines[i - 1].trim() === '') ? 'th' : 'td'
+      html.push(`<tr>${cells.map(c => `<${tag}>${inlineMd(c)}</${tag}>`).join('')}</tr>`)
+      continue
+    }
+
+    if (inTable) { html.push('</tbody></table>'); inTable = false }
+
+    // list item -
+    if (line.startsWith('- ')) {
+      html.push(`<li>${inlineMd(line.slice(2))}</li>`)
+      continue
+    }
+
+    html.push(`<p>${inlineMd(line)}</p>`)
+  }
+
+  if (inTable) html.push('</tbody></table>')
+  return html.join('')
+}
+
+function inlineMd(text: string): string {
+  // render math first, then bold/code
+  let out = renderMath(text)
+  out = out.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+  out = out.replace(/`([^`]+)`/g, '<code>$1</code>')
+  return out
 }
 
 type Phase = 'loading' | 'question' | 'answered' | 'done' | 'error'
@@ -24,12 +88,14 @@ export default function StudySession() {
   const [selected, setSelected] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<AnswerOut | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [theoryMd, setTheoryMd] = useState<string | null>(null)
   const shownAt = useRef<number>(Date.now())
 
   const loadNext = useCallback(async (sid: number) => {
     setPhase('loading')
     setSelected(null)
     setFeedback(null)
+    setTheoryMd(null)
     try {
       const next = await api.getNext(sid)
       if (next.item_id === null) {
@@ -39,6 +105,12 @@ export default function StudySession() {
         setProblem(next)
         shownAt.current = Date.now()
         setPhase('question')
+        // fetch theory in background — don't block problem display
+        if (next.concept_id) {
+          api.getConcept(next.concept_id)
+            .then(c => setTheoryMd(c.theory_md))
+            .catch(() => { /* theory is optional */ })
+        }
       }
     } catch (e) {
       setError(String(e))
@@ -85,7 +157,9 @@ export default function StudySession() {
       <div className="ss-error">
         <strong>Error connecting to engine.</strong>
         <p>{error}</p>
-        <p className="ss-hint">Make sure <code>uvicorn engine.main:app</code> is running on port 8000.</p>
+        <p className="ss-hint">
+          Make sure <code>uvicorn engine.main:app</code> is running on port 8000.
+        </p>
       </div>
     )
   }
@@ -120,6 +194,19 @@ export default function StudySession() {
       <div className="ss-meta">
         <span className="ss-concept">{problem.concept_name}</span>
       </div>
+
+      {/* Theory accordion — always available, open by default on first encounter */}
+      {theoryMd && (
+        <details className="ss-theory" open>
+          <summary className="ss-theory-summary">
+            📖 Learn: {problem.concept_name}
+          </summary>
+          <div
+            className="ss-theory-body"
+            dangerouslySetInnerHTML={{ __html: renderTheory(theoryMd) }}
+          />
+        </details>
+      )}
 
       <div
         className="ss-statement"

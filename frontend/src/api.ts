@@ -1,4 +1,4 @@
-import type { AnswerOut, CardState, DKTStatus, JournalStats, NextOut, ReadinessOut, SampleExamIn, TrainOut } from './types'
+import type { AnswerOut, CardState, ConceptDetail, DKTStatus, JournalStats, NextOut, ReadinessOut, SampleExamIn, TrainOut } from './types'
 
 const BASE = '/api'
 
@@ -47,6 +47,9 @@ export const api = {
 
   postSampleExam: (body: SampleExamIn) =>
     post<{ id: number; predicted: number | null }>('/sample-exam', body),
+
+  getConcept: (conceptId: string) =>
+    get<ConceptDetail>(`/concept/${conceptId}`),
 
   chartUrl: (kind: 'timeline' | 'category' | 'predicted-vs-actual') =>
     `${BASE}/readiness/chart/${kind}`,

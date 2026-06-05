@@ -19,6 +19,13 @@ def init_db() -> None:
         os.makedirs(db_dir, exist_ok=True)
     with get_connection() as conn:
         conn.executescript(SCHEMA_PATH.read_text())
+        _migrate(conn)
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    existing = {row[1] for row in conn.execute("PRAGMA table_info(concept)").fetchall()}
+    if "theory_md" not in existing:
+        conn.execute("ALTER TABLE concept ADD COLUMN theory_md TEXT")
 
 
 def _db_path() -> str:
