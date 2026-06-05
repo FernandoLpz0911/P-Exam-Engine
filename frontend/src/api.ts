@@ -22,6 +22,9 @@ async function get<T>(path: string): Promise<T> {
 export const api = {
   createSession: () => post<{ session_id: number; started_at: string }>('/session'),
 
+  closeSession: (sessionId: number) =>
+    post<{ ended_at: string }>(`/session/${sessionId}/close`),
+
   getNext: (sessionId: number) =>
     get<NextOut>(`/next?session_id=${sessionId}`),
 

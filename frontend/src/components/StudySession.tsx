@@ -97,6 +97,13 @@ export default function StudySession() {
   const [error, setError] = useState<string | null>(null)
   const [theoryMd, setTheoryMd] = useState<string | null>(null)
   const shownAt = useRef<number>(Date.now())
+  const sessionClosedRef = useRef(false)
+
+  const doCloseSession = useCallback((sid: number) => {
+    if (sessionClosedRef.current) return
+    sessionClosedRef.current = true
+    api.closeSession(sid).catch(() => {})
+  }, [])
 
   const loadNext = useCallback(async (sid: number) => {
     setPhase('loading')
@@ -142,7 +149,7 @@ export default function StudySession() {
     setSelected(choice)
   }
 
-  const handleSubmit = async () => {
+  const handleSubmit = useCallback(async () => {
     if (!problem?.item_id || selected === null || sessionId === null) return
     const elapsed = Date.now() - shownAt.current
     try {
@@ -153,11 +160,41 @@ export default function StudySession() {
       setError(String(e))
       setPhase('error')
     }
-  }
+  }, [problem, selected, sessionId])
 
-  const handleNext = () => {
+  const handleNext = useCallback(() => {
     if (sessionId !== null) loadNext(sessionId)
-  }
+  }, [sessionId, loadNext])
+
+  // Close session when all items are done
+  useEffect(() => {
+    if (phase === 'done' && sessionId !== null) doCloseSession(sessionId)
+  }, [phase, sessionId, doCloseSession])
+
+  // Close session if user navigates away mid-session
+  useEffect(() => {
+    return () => { if (sessionId !== null) doCloseSession(sessionId) }
+  }, [sessionId, doCloseSession])
+
+  // Keyboard shortcuts: A/B/C/D to pick a choice, Enter to submit or advance
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (phase === 'question' && problem?.choices) {
+        const idx = ['a', 'b', 'c', 'd'].indexOf(e.key.toLowerCase())
+        if (idx !== -1 && idx < problem.choices.length) {
+          setSelected(problem.choices[idx])
+          return
+        }
+        if (e.key === 'Enter' && selected !== null) {
+          void handleSubmit()
+          return
+        }
+      }
+      if (phase === 'answered' && e.key === 'Enter') handleNext()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [phase, problem, selected, handleSubmit, handleNext])
 
   if (phase === 'error') {
     return (

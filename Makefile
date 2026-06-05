@@ -5,7 +5,7 @@ PYTEST  := $(VENV)/bin/pytest
 RUFF    := $(VENV)/bin/ruff
 UVICORN := $(VENV)/bin/uvicorn
 
-.PHONY: install test lint run seed reset-db
+.PHONY: install test lint run dev seed reset-db
 
 install:
 	python3 -m venv $(VENV)
@@ -21,6 +21,9 @@ lint:
 
 run:
 	$(UVICORN) engine.main:app --reload
+
+dev:
+	$(UVICORN) engine.main:app --reload & cd frontend && npm run dev
 
 seed:
 	$(PYTHON) -m engine.db.seed
