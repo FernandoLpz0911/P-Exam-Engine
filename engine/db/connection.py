@@ -1,3 +1,4 @@
+"""SQLite connection factory and schema initialisation."""
 import os
 import sqlite3
 from pathlib import Path
@@ -6,6 +7,7 @@ SCHEMA_PATH = Path(__file__).parent / "schema.sql"
 
 
 def get_connection() -> sqlite3.Connection:
+    """Return an open connection with row_factory and foreign-key enforcement."""
     conn = sqlite3.connect(_db_path())
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
@@ -13,6 +15,7 @@ def get_connection() -> sqlite3.Connection:
 
 
 def init_db() -> None:
+    """Create the database, apply schema, and run additive migrations."""
     path = _db_path()
     db_dir = os.path.dirname(path)
     if db_dir:

@@ -4,8 +4,8 @@ import { api } from '../api'
 import type { AnswerOut, NextOut } from '../types'
 import './StudySession.css'
 
+/** Render KaTeX math in text. Display ($$) runs before inline ($) to avoid partial matches. */
 function renderMath(text: string): string {
-  // display math $$...$$ first
   let out = text.replace(/\$\$([^$]+)\$\$/g, (_m, expr: string) => {
     try {
       return katex.renderToString(expr, { throwOnError: false, displayMode: true })
@@ -20,6 +20,10 @@ function renderMath(text: string): string {
   return out
 }
 
+/**
+ * Hand-rolled Markdown → HTML converter. A dedicated lib is avoided so KaTeX
+ * can run on each cell/line before the HTML is assembled.
+ */
 function renderTheory(md: string): string {
   const lines = md.split('\n')
   const html: string[] = []
@@ -35,10 +39,13 @@ function renderTheory(md: string): string {
       continue
     }
 
-    // heading ##
+    // headings ## and ###
+    if (line.startsWith('### ')) {
+      html.push(`<h4 class="theory-h theory-h4">${inlineMd(line.slice(4))}</h4>`)
+      continue
+    }
     if (line.startsWith('## ')) {
-      const content = inlineMd(line.slice(3))
-      html.push(`<h3 class="theory-h">${content}</h3>`)
+      html.push(`<h3 class="theory-h">${inlineMd(line.slice(3))}</h3>`)
       continue
     }
 
@@ -71,8 +78,8 @@ function renderTheory(md: string): string {
   return html.join('')
 }
 
+/** Apply math then bold/code. Order matters: bold regex would corrupt KaTeX output if run first. */
 function inlineMd(text: string): string {
-  // render math first, then bold/code
   let out = renderMath(text)
   out = out.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
   out = out.replace(/`([^`]+)`/g, '<code>$1</code>')
@@ -195,9 +202,17 @@ export default function StudySession() {
         <span className="ss-concept">{problem.concept_name}</span>
       </div>
 
-      {/* Theory accordion — always available, open by default on first encounter */}
+      {/* Theory accordion — open first time, collapsed on repeat visits */}
       {theoryMd && (
-        <details className="ss-theory" open>
+        <details
+          className="ss-theory"
+          open={!localStorage.getItem(`theory-seen:${problem.concept_id}`)}
+          onToggle={(e) => {
+            if ((e.currentTarget as HTMLDetailsElement).open) return
+            if (problem.concept_id)
+              localStorage.setItem(`theory-seen:${problem.concept_id}`, '1')
+          }}
+        >
           <summary className="ss-theory-summary">
             📖 Learn: {problem.concept_name}
           </summary>

@@ -22,7 +22,6 @@ from engine.analytics.readiness import BAND_WEIGHT, compute_readiness
 from engine.db.dao import Concept
 
 
-# ─── simulation helpers ───────────────────────────────────────────────────────
 
 def _fresh_skill(concept_ids: list[str], base: float) -> dict[str, float]:
     return {cid: base for cid in concept_ids}
@@ -118,7 +117,6 @@ def _simulate(
     return log
 
 
-# ─── main ablation entry point ────────────────────────────────────────────────
 
 def run_ablation(
     n_warmup_sessions: int = 15,

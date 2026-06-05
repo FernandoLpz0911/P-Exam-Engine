@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import StudySession from './components/StudySession'
 import Dashboard from './components/Dashboard'
+import MockExam from './components/MockExam'
 import './App.css'
 
-type Tab = 'study' | 'dashboard'
+type Tab = 'study' | 'dashboard' | 'mock-exam'
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('study')
@@ -25,11 +26,19 @@ export default function App() {
           >
             Dashboard
           </button>
+          <button
+            className={tab === 'mock-exam' ? 'nav-btn active' : 'nav-btn'}
+            onClick={() => setTab('mock-exam')}
+          >
+            Mock Exam
+          </button>
         </nav>
       </header>
 
       <main className="app-main">
-        {tab === 'study' ? <StudySession /> : <Dashboard />}
+        {tab === 'study' && <StudySession />}
+        {tab === 'dashboard' && <Dashboard />}
+        {tab === 'mock-exam' && <MockExam />}
       </main>
     </div>
   )

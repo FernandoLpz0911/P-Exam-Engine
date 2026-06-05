@@ -1,3 +1,4 @@
+"""Problem generation framework: dataclass, registry, and shared MC helpers."""
 from __future__ import annotations
 
 import secrets
@@ -9,6 +10,8 @@ import numpy as np
 
 @dataclass
 class Problem:
+    """A fully generated exam problem ready to serve to the frontend."""
+
     kind: str
     ask: str
     statement: str
@@ -23,6 +26,7 @@ _GENERATORS: dict[str, Callable] = {}
 
 
 def register(kind: str) -> Callable:
+    """Decorator that registers a generator function under the given kind key."""
     def decorator(fn: Callable) -> Callable:
         _GENERATORS[kind] = fn
         return fn
@@ -30,6 +34,7 @@ def register(kind: str) -> Callable:
 
 
 def generate(kind: str, ask: str, ranges: dict, seed: int) -> Problem:
+    """Dispatch to the registered generator for kind. Raises if none found."""
     fn = _GENERATORS.get(kind)
     if fn is None:
         raise ValueError(f"No generator registered for kind '{kind}'")

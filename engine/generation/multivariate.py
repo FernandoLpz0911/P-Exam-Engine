@@ -1,3 +1,6 @@
+"""Generators for multivariate topics: joint distributions, marginals,
+conditional distributions, covariance, order statistics, CLT, and
+multivariate transformations."""
 from __future__ import annotations
 
 import numpy as np
@@ -458,3 +461,61 @@ def gen_chebyshev(ask: str, ranges: dict, seed: int) -> Problem:
 
     return Problem("chebyshev", ask, stmt, ans, make_mc_choices(ans, wrongs, rng),
                    params={"mu": mu, "sigma2": sigma2, "k": k, **extra}, seed=seed)
+
+
+@register("transformations_multi")
+def gen_transformations_multi(ask: str, ranges: dict, seed: int) -> Problem:
+    rng = np.random.default_rng(seed)
+
+    if ask == "min_of_exp":
+        n = int(rng.integers(2, 6))
+        lam = round(float(rng.uniform(0.5, 2.0)), 2)
+        t = round(float(rng.uniform(0.1, 1.5 / lam)), 2)
+        ans = round(float(np.exp(-n * lam * t)), 4)
+        stmt = (
+            f"X₁, …, X_{n} are iid Exp(λ = {lam}). "
+            f"Let M = min(X₁, …, X_{n}) ~ Exp({n}λ). "
+            f"Find P(M > {t}) = exp(−{n}λt)."
+        )
+        wrongs = [round(float(np.exp(-lam * t)), 4),
+                  round(float(1 - np.exp(-n * lam * t)), 4),
+                  round(float(np.exp(-n * lam * t)) * n, 4)]
+        params = {"n": n, "lam": lam, "t": t}
+
+    elif ask == "sum_uniform_prob":
+        z = round(float(rng.uniform(0.1, 0.9)), 2)
+        # Z = X+Y, X,Y ~ U(0,1). CDF: P(Z ≤ z) = z²/2 for 0 < z ≤ 1
+        ans = round(z ** 2 / 2, 4)
+        stmt = (
+            f"X and Y are independent Uniform(0,1). Let Z = X + Y. "
+            f"Using the PDF of Z (triangular distribution on [0,2]), "
+            f"find P(Z ≤ {z})."
+        )
+        wrongs = [round(z / 2, 4), round(z ** 2, 4),
+                  round(1 - z ** 2 / 2, 4)]
+        params = {"z": z}
+
+    elif ask == "jacobian_abs":
+        a = int(rng.integers(2, 5))
+        b = int(rng.integers(2, 5))
+        # Ensure det ≠ 0 and not trivially 1
+        if a * b - 1 == 0:
+            b = b + 1
+        det = a * b - 1
+        ans = round(1 / abs(det), 4)
+        stmt = (
+            f"Apply the bivariate transformation U = {a}X + Y, V = X + {b}Y. "
+            f"Find |∂(x,y)/∂(u,v)|, the absolute Jacobian of the inverse "
+            f"transformation. [Hint: |J| = 1/|det(∂(u,v)/∂(x,y))|]"
+        )
+        wrongs = [float(abs(det)),
+                  round(1 / (a * b), 4),
+                  round(1 / (a + b), 4)]
+        params = {"a": a, "b": b}
+
+    else:
+        raise ValueError(f"Unknown ask '{ask}' for transformations_multi")
+
+    return Problem("transformations_multi", ask, stmt, ans,
+                   make_mc_choices(ans, wrongs, rng),
+                   params=params, seed=seed)

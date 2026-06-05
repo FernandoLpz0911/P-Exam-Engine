@@ -11,6 +11,7 @@ function stateTag(state: string) {
   return <span className={cls}>{state}</span>
 }
 
+/** Bar capped at 30 days — FSRS stability beyond 30d gets no visual distinction. */
 function stabilityBar(stability: number | null) {
   if (stability === null) return <span className="db-bar-empty">—</span>
   const pct = Math.min(100, (stability / 30) * 100)
@@ -32,6 +33,7 @@ function formatDue(due: string | null) {
   return <span className="muted">{Math.ceil(diffH / 24)}d</span>
 }
 
+/** SVG half-arc gauge. 157 ≈ π × 50, the circumference of the r = 50 arc path. */
 function ReadinessGauge({ score }: { score: number }) {
   const pct = Math.round(score * 100)
   const color = score >= 0.70 ? 'var(--green)' : score >= 0.50 ? 'var(--yellow)' : 'var(--red)'

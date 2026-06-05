@@ -44,7 +44,6 @@ def _unknown(ask: str) -> Solved:
     return Solved(float("nan"), [f"Unknown ask variant: '{ask}'."], {})
 
 
-# ─── Discrete distributions ───────────────────────────────────────────────────
 
 @_reg("bernoulli")
 def _s_bernoulli(ask: str, params: dict) -> Solved:
@@ -264,8 +263,6 @@ def _s_discrete_uniform(ask: str, params: dict) -> Solved:
         ], {})
     return _unknown(ask)
 
-
-# ─── Continuous distributions ─────────────────────────────────────────────────
 
 @_reg("continuous_uniform")
 def _s_continuous_uniform(ask: str, params: dict) -> Solved:
@@ -491,8 +488,6 @@ def _s_chisquare(ask: str, params: dict) -> Solved:
         ], {})
     return _unknown(ask)
 
-
-# ─── General probability ──────────────────────────────────────────────────────
 
 @_reg("set_inclusion_exclusion")
 def _s_set_ie(ask: str, params: dict) -> Solved:
@@ -779,8 +774,6 @@ def _s_percentile(ask: str, params: dict) -> Solved:
         ], {})
     return _unknown(ask)
 
-
-# ─── Multivariate distributions ───────────────────────────────────────────────
 
 @_reg("joint_basics")
 def _s_joint_basics(ask: str, params: dict) -> Solved:
@@ -1110,4 +1103,136 @@ def _s_chebyshev(ask: str, params: dict) -> Solved:
             f"E[X] = {mu},  t = {t}",
             f"P(X ≥ {t}) ≤ {mu}/{t} = {ans}",
         ], {"t": t})
+    return _unknown(ask)
+
+
+
+@_reg("moments")
+def _s_moments(ask: str, params: dict) -> Solved:
+    mu = params["mu"]
+    sigma2 = params["sigma2"]
+    if ask == "ex_squared":
+        m2 = round(sigma2 + mu ** 2, 4)
+        return Solved(m2, [
+            f"Key identity: E[X²] = Var(X) + (E[X])²",
+            f"E[X] = {mu},  Var(X) = {sigma2}",
+            f"E[X²] = {sigma2} + {mu}² = {sigma2} + {round(mu**2, 4)} = {m2}",
+        ], {"m2": m2})
+    if ask == "variance_from_moments":
+        m2 = params["m2"]
+        ans = round(m2 - mu ** 2, 4)
+        return Solved(ans, [
+            f"Computational formula: Var(X) = E[X²] − (E[X])²",
+            f"E[X] = {mu},  E[X²] = {m2}",
+            f"Var(X) = {m2} − {mu}² = {m2} − {round(mu**2, 4)} = {ans}",
+        ], {})
+    return _unknown(ask)
+
+
+@_reg("pareto")
+def _s_pareto(ask: str, params: dict) -> Solved:
+    alpha = params["alpha"]
+    theta = params["theta"]
+    if ask == "mean":
+        ans = round(theta / (alpha - 1), 4)
+        return Solved(ans, [
+            f"X ~ Pareto(α={alpha}, θ={theta}),  S(x) = (θ/(x+θ))^α",
+            f"E[X] = θ / (α−1)  [requires α > 1]",
+            f"     = {theta} / ({alpha}−1) = {theta} / {round(alpha-1,1)} = {ans}",
+        ], {})
+    if ask == "survival":
+        x = params["x"]
+        ratio = round(theta / (x + theta), 6)
+        ans = round(ratio ** alpha, 4)
+        return Solved(ans, [
+            f"X ~ Pareto(α={alpha}, θ={theta})",
+            f"S(x) = P(X > x) = (θ/(x+θ))^α",
+            f"S({x}) = ({theta}/({x}+{theta}))^{alpha}",
+            f"      = ({theta}/{round(x+theta,4)})^{alpha}",
+            f"      = {round(ratio,4)}^{alpha} = {ans}",
+        ], {"ratio": ratio})
+    if ask == "prob_interval":
+        x1, x2 = params["x1"], params["x2"]
+        s1 = round((theta / (x1 + theta)) ** alpha, 4)
+        s2 = round((theta / (x2 + theta)) ** alpha, 4)
+        ans = round(s1 - s2, 4)
+        return Solved(ans, [
+            f"X ~ Pareto(α={alpha}, θ={theta})",
+            f"P(a < X < b) = S(a) − S(b) where S(x) = (θ/(x+θ))^α",
+            f"S({x1}) = ({theta}/{round(x1+theta,4)})^{alpha} = {s1}",
+            f"S({x2}) = ({theta}/{round(x2+theta,4)})^{alpha} = {s2}",
+            f"P({x1} < X < {x2}) = {s1} − {s2} = {ans}",
+        ], {"s1": s1, "s2": s2})
+    return _unknown(ask)
+
+
+@_reg("weibull")
+def _s_weibull(ask: str, params: dict) -> Solved:
+    from math import gamma as gamma_fn
+    import math
+    alpha = params["alpha"]
+    theta = params["theta"]
+    if ask == "survival":
+        x = params["x"]
+        exponent = round((x / theta) ** alpha, 6)
+        ans = round(math.exp(-exponent), 4)
+        return Solved(ans, [
+            f"X ~ Weibull(α={alpha}, θ={theta})",
+            f"S(x) = P(X > x) = exp(−(x/θ)^α)",
+            f"S({x}) = exp(−({x}/{theta})^{alpha})",
+            f"      = exp(−{exponent}) = {ans}",
+        ], {"exponent": exponent})
+    if ask == "cdf":
+        x = params["x"]
+        exponent = round((x / theta) ** alpha, 6)
+        ans = round(1 - math.exp(-exponent), 4)
+        return Solved(ans, [
+            f"X ~ Weibull(α={alpha}, θ={theta})",
+            f"F(x) = 1 − exp(−(x/θ)^α)",
+            f"F({x}) = 1 − exp(−({x}/{theta})^{alpha})",
+            f"      = 1 − exp(−{exponent}) = {ans}",
+        ], {"exponent": exponent})
+    if ask == "mean":
+        g = round(gamma_fn(1 + 1 / alpha), 6)
+        ans = round(theta * g, 4)
+        return Solved(ans, [
+            f"X ~ Weibull(α={alpha}, θ={theta})",
+            f"E[X] = θ · Γ(1 + 1/α)",
+            f"     = {theta} · Γ(1 + 1/{alpha})",
+            f"     = {theta} · Γ({round(1 + 1/alpha, 4)})",
+            f"     = {theta} · {g} = {ans}",
+        ], {"gamma_val": g})
+    return _unknown(ask)
+
+
+@_reg("transformations_multi")
+def _s_transformations_multi(ask: str, params: dict) -> Solved:
+    import math
+    if ask == "min_of_exp":
+        n, lam, t = params["n"], params["lam"], params["t"]
+        nlam = round(n * lam, 4)
+        ans = round(math.exp(-nlam * t), 4)
+        return Solved(ans, [
+            f"Key result: min of n iid Exp(λ) ~ Exp(nλ)",
+            f"n={n}, λ={lam}  →  M = min ~ Exp({n}×{lam}) = Exp({nlam})",
+            f"P(M > {t}) = exp(−{nlam}×{t}) = exp(−{round(nlam*t,4)}) = {ans}",
+        ], {"n_lam": nlam})
+    if ask == "sum_uniform_prob":
+        z = params["z"]
+        ans = round(z ** 2 / 2, 4)
+        return Solved(ans, [
+            "Z = X+Y with X,Y ~ U(0,1). PDF of Z is triangular.",
+            "For 0 < z ≤ 1: f_Z(z) = z  →  F_Z(z) = z²/2",
+            f"P(Z ≤ {z}) = {z}²/2 = {round(z**2, 4)}/2 = {ans}",
+        ], {})
+    if ask == "jacobian_abs":
+        a, b = params["a"], params["b"]
+        det = a * b - 1
+        ans = round(1 / abs(det), 4)
+        return Solved(ans, [
+            f"Forward map: U = {a}X + Y,  V = X + {b}Y",
+            f"Jacobian of forward map: det([{a},1; 1,{b}]) = {a}×{b} − 1×1 = {det}",
+            f"|Jacobian of inverse| = 1/|det| = 1/{abs(det)} = {ans}",
+            "f(u,v) = f(x,y) × |J_inverse| — multiply joint PDF by this factor.",
+        ], {"det": det})
     return _unknown(ask)

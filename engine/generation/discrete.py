@@ -1,3 +1,5 @@
+"""Generators for discrete distributions: Bernoulli, Binomial, Geometric,
+Negative Binomial, Hypergeometric, Poisson, and Discrete Uniform."""
 from __future__ import annotations
 
 import numpy as np

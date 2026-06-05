@@ -1,6 +1,9 @@
+"""Generators for continuous distributions: Uniform, Exponential, Gamma, Normal,
+Beta, LogNormal, Chi-Square, Moments, Pareto, and Weibull."""
 from __future__ import annotations
 
 import numpy as np
+from scipy.special import gamma as gamma_fn
 from scipy.stats import beta as beta_dist
 from scipy.stats import gamma as gamma_dist
 from scipy.stats import lognorm, norm
@@ -248,3 +251,141 @@ def gen_chisquare(ask: str, ranges: dict, seed: int) -> Problem:
 
     return Problem("chisquare", ask, stmt, ans, make_mc_choices(ans, wrongs, rng),
                    params={"k": k}, seed=seed)
+
+
+@register("moments")
+def gen_moments(ask: str, ranges: dict, seed: int) -> Problem:
+    rng = np.random.default_rng(seed)
+    mu = round(float(rng.uniform(*ranges.get("mu", [1.0, 6.0]))), 1)
+    sigma2 = round(float(rng.uniform(*ranges.get("sigma2", [0.5, 5.0]))), 1)
+    m2 = round(sigma2 + mu ** 2, 4)
+
+    if ask == "ex_squared":
+        ans = m2
+        stmt = (
+            f"A random variable X has mean E[X] = {mu} and "
+            f"Var(X) = {sigma2}. Find E[X²] = Var(X) + (E[X])²."
+        )
+        wrongs = [round(mu ** 2, 4), round(sigma2, 4),
+                  round((mu + sigma2 ** 0.5) ** 2, 4)]
+        params = {"mu": mu, "sigma2": sigma2}
+
+    elif ask == "variance_from_moments":
+        ans = round(sigma2, 4)
+        stmt = (
+            f"A random variable X has E[X] = {mu} and E[X²] = {m2}. "
+            f"Find Var(X) = E[X²] − (E[X])²."
+        )
+        wrongs = [round(m2, 4), round(mu ** 2, 4),
+                  round(sigma2 ** 0.5, 4)]
+        params = {"mu": mu, "sigma2": sigma2, "m2": m2}
+
+    else:
+        raise ValueError(f"Unknown ask '{ask}' for moments")
+
+    return Problem("moments", ask, stmt, ans,
+                   make_mc_choices(ans, wrongs, rng),
+                   params=params, seed=seed)
+
+
+@register("pareto")
+def gen_pareto(ask: str, ranges: dict, seed: int) -> Problem:
+    rng = np.random.default_rng(seed)
+    # Ensure alpha > 1 so mean exists
+    alpha = max(round(float(rng.uniform(*ranges["alpha"])), 1), 1.5)
+    theta = round(float(rng.uniform(*ranges["theta"])), 1)
+    extra: dict = {}
+
+    if ask == "mean":
+        ans = round(theta / (alpha - 1), 4)
+        stmt = (
+            f"X ~ Pareto(α = {alpha}, θ = {theta}) "
+            f"with S(x) = (θ/(x+θ))^α. Find E[X] = θ/(α−1)."
+        )
+        wrongs = [round(theta / alpha, 4),
+                  round(theta * (alpha - 1), 4),
+                  round(alpha / theta, 4)]
+
+    elif ask == "survival":
+        x = round(float(rng.uniform(0.5 * theta, 3.0 * theta)), 2)
+        ans = round(float((theta / (x + theta)) ** alpha), 4)
+        stmt = (
+            f"X ~ Pareto(α = {alpha}, θ = {theta}). "
+            f"Find P(X > {x}) = (θ/(x+θ))^α."
+        )
+        wrongs = [round(1 - ans, 4),
+                  round(float((theta / (x + theta)) ** (alpha + 1)), 4),
+                  round(float((x / (x + theta)) ** alpha), 4)]
+        extra = {"x": x}
+
+    elif ask == "prob_interval":
+        x1 = round(float(rng.uniform(0.2 * theta, theta)), 2)
+        x2 = round(float(rng.uniform(2.0 * theta, 4.0 * theta)), 2)
+        s1 = float((theta / (x1 + theta)) ** alpha)
+        s2 = float((theta / (x2 + theta)) ** alpha)
+        ans = round(s1 - s2, 4)
+        stmt = (
+            f"X ~ Pareto(α = {alpha}, θ = {theta}). "
+            f"Find P({x1} < X < {x2}) = S({x1}) − S({x2})."
+        )
+        wrongs = [round(1 - ans, 4), round(s2, 4), round(s1, 4)]
+        extra = {"x1": x1, "x2": x2}
+
+    else:
+        raise ValueError(f"Unknown ask '{ask}' for pareto")
+
+    return Problem("pareto", ask, stmt, ans,
+                   make_mc_choices(ans, wrongs, rng),
+                   params={"alpha": alpha, "theta": theta, **extra},
+                   seed=seed)
+
+
+@register("weibull")
+def gen_weibull(ask: str, ranges: dict, seed: int) -> Problem:
+    rng = np.random.default_rng(seed)
+    alpha = round(float(rng.uniform(*ranges["alpha"])), 1)
+    theta = round(float(rng.uniform(*ranges["theta"])), 1)
+    extra: dict = {}
+
+    if ask == "survival":
+        x = round(float(rng.uniform(0.5 * theta, 2.0 * theta)), 2)
+        ans = round(float(np.exp(-((x / theta) ** alpha))), 4)
+        stmt = (
+            f"X ~ Weibull(α = {alpha}, θ = {theta}) "
+            f"with S(x) = exp(−(x/θ)^α). Find P(X > {x})."
+        )
+        wrongs = [round(1 - ans, 4),
+                  round(float(np.exp(-x / theta)), 4),
+                  round(float(np.exp(-((x / theta) ** (alpha + 1)))), 4)]
+        extra = {"x": x}
+
+    elif ask == "cdf":
+        x = round(float(rng.uniform(0.5 * theta, 2.0 * theta)), 2)
+        ans = round(float(1 - np.exp(-((x / theta) ** alpha))), 4)
+        stmt = (
+            f"X ~ Weibull(α = {alpha}, θ = {theta}). "
+            f"Find P(X ≤ {x}) = 1 − exp(−(x/θ)^α)."
+        )
+        wrongs = [round(1 - ans, 4),
+                  round(float(np.exp(-x / theta)), 4),
+                  round(float(1 - np.exp(-x / theta)), 4)]
+        extra = {"x": x}
+
+    elif ask == "mean":
+        g = float(gamma_fn(1 + 1 / alpha))
+        ans = round(theta * g, 4)
+        stmt = (
+            f"X ~ Weibull(α = {alpha}, θ = {theta}). "
+            f"Find E[X] = θ · Γ(1 + 1/α)."
+        )
+        wrongs = [round(theta / alpha, 4),
+                  round(theta * float(gamma_fn(1 + 2 / alpha)), 4),
+                  round(theta * alpha, 4)]
+
+    else:
+        raise ValueError(f"Unknown ask '{ask}' for weibull")
+
+    return Problem("weibull", ask, stmt, ans,
+                   make_mc_choices(ans, wrongs, rng),
+                   params={"alpha": alpha, "theta": theta, **extra},
+                   seed=seed)

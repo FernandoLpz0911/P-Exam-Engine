@@ -1,6 +1,13 @@
+"""FastAPI application — HTTP entry point for all engine services.
+
+Connects the scheduler (FSRS), problem generator, feedback composer, DKT
+inference, readiness scoring, and mock-exam grading behind a single REST API.
+"""
 import json
 import secrets
 from contextlib import asynccontextmanager
+
+import numpy as np
 
 import torch
 from fastapi import FastAPI, HTTPException
@@ -67,6 +74,7 @@ class AnswerOut(BaseModel):
 
 @app.get("/health")
 def health() -> dict:
+    """Liveness check. Returns CUDA availability and DB connectivity."""
     return {
         "cuda": torch.cuda.is_available(),
         "db": _db_reachable(),
@@ -75,6 +83,7 @@ def health() -> dict:
 
 @app.get("/concepts")
 def get_concepts() -> dict:
+    """Return all concept nodes and prerequisite edges."""
     concepts = dao.get_all_concepts()
     edges = [
         {"concept_id": c.id, "prereq_id": prereq}
@@ -116,18 +125,21 @@ def get_concept(concept_id: str) -> dict:
 
 @app.post("/session", response_model=SessionOut)
 def create_session() -> SessionOut:
+    """Open a new study session."""
     session_id, started_at = dao.create_session()
     return SessionOut(session_id=session_id, started_at=started_at)
 
 
 @app.post("/session/{session_id}/close")
 def close_session(session_id: int) -> dict:
+    """Mark a session ended."""
     ended_at = dao.close_session(session_id)
     return {"ended_at": ended_at}
 
 
 @app.get("/next", response_model=NextOut)
 def get_next(session_id: int) -> NextOut:
+    """Select next concept via FSRS policy (DKT-weighted when active) and serve a problem."""
     weakness: dict[str, float] | None = None
     if dkt_infer.dkt_is_active():
         history = dao.get_interaction_history()
@@ -190,6 +202,7 @@ def get_next(session_id: int) -> NextOut:
 
 @app.post("/answer", response_model=AnswerOut)
 def post_answer(body: AnswerIn) -> AnswerOut:
+    """Grade an answer, update the FSRS card, return deterministic feedback."""
     concept_id = dao.get_interaction_concept(body.item_id)
     if concept_id is None:
         raise HTTPException(status_code=404, detail="item_id not found")
@@ -302,8 +315,6 @@ def get_dkt_status() -> dict:
     }
 
 
-# ── Readiness (P7.1–P7.3) ────────────────────────────────────────────────────
-
 class SampleExamIn(BaseModel):
     score: float
     n_questions: int | None = None
@@ -366,8 +377,6 @@ def get_chart_pva() -> object:
     return Response(content=png, media_type="image/png")
 
 
-# ── Study journal (P7.4) ─────────────────────────────────────────────────────
-
 @app.post("/sample-exam")
 def post_sample_exam(body: SampleExamIn) -> dict:
     """Record sample exam, tagging current readiness prediction."""
@@ -403,7 +412,141 @@ def get_journal() -> dict:
     }
 
 
-# ── Ablation (P7.6) ──────────────────────────────────────────────────────────
+class MockExamAnswerIn(BaseModel):
+    item_id: int
+    user_answer: str = ""
+
+
+class MockExamGradeIn(BaseModel):
+    session_id: int
+    answers: list[MockExamAnswerIn]
+    elapsed_s: int = 0
+
+
+@app.post("/mock-exam/start")
+def start_mock_exam(n: int = 30) -> dict:
+    """Generate n SOA-weighted problems and return session_id + problem list."""
+    session_id, _ = dao.create_session()
+    concepts = [c for c in dao.get_all_concepts() if c.generator is not None]
+
+    by_cat: dict[str, list] = {
+        "general": [], "univariate": [], "multivariate": []
+    }
+    for c in concepts:
+        if c.category in by_cat:
+            by_cat[c.category].append(c)
+
+    n_gen = round(n * 0.135)
+    n_uni = round(n * 0.435)
+    n_mul = n - n_gen - n_uni
+
+    rng = np.random.default_rng(secrets.randbelow(2 ** 31))
+
+    def _sample(pool: list, k: int) -> list:
+        if not pool:
+            return []
+        weights = np.array(
+            [float(c.exam_weight_tier) for c in pool], dtype=float
+        )
+        weights /= weights.sum()
+        idx = rng.choice(len(pool), size=k, replace=True, p=weights)
+        return [pool[i] for i in idx]
+
+    selected = (
+        _sample(by_cat["general"], n_gen)
+        + _sample(by_cat["univariate"], n_uni)
+        + _sample(by_cat["multivariate"], n_mul)
+    )
+    rng.shuffle(selected)
+
+    problems = []
+    for concept in selected:
+        gen_spec = concept.generator
+        ask, _ = pick_ask(gen_spec["params"]["ask"])
+        problem_seed = secrets.randbelow(2 ** 31)
+        problem = generate(
+            gen_spec["kind"], ask, gen_spec["params"], problem_seed
+        )
+        ca = problem.correct_answer
+        correct_answer_str = (
+            f"{ca:.4f}" if isinstance(ca, (int, float)) else str(ca)
+        )
+        item_id = dao.log_shown(
+            session_id=session_id,
+            concept_id=concept.id,
+            seed=problem_seed,
+            problem_kind=f"{gen_spec['kind']}:{ask}",
+            params_json=json.dumps(problem.params),
+            correct_answer=correct_answer_str,
+        )
+        problems.append({
+            "item_id": item_id,
+            "concept_id": concept.id,
+            "concept_name": concept.name,
+            "category": concept.category,
+            "statement": problem.statement,
+            "choices": problem.choices,
+        })
+
+    return {"session_id": session_id, "problems": problems}
+
+
+@app.post("/mock-exam/grade")
+def grade_mock_exam(body: MockExamGradeIn) -> dict:
+    """Grade all answers. Logs a sample-exam row. Returns score + breakdown."""
+    by_category: dict[str, dict] = {}
+    results = []
+
+    for ans in body.answers:
+        correct_str = dao.get_interaction_correct_answer(ans.item_id)
+        concept_id = dao.get_interaction_concept(ans.item_id)
+        is_correct = _grade_answer(ans.user_answer, correct_str or "")
+
+        dao.log_answered(
+            item_id=ans.item_id,
+            user_answer=ans.user_answer or None,
+            is_correct=is_correct,
+            grade=3 if is_correct else 1,
+            elapsed_ms=0,
+        )
+
+        concept = dao.get_concept(concept_id or "")
+        cat = concept.category if concept else "unknown"
+        if cat not in by_category:
+            by_category[cat] = {"correct": 0, "total": 0}
+        by_category[cat]["total"] += 1
+        if is_correct:
+            by_category[cat]["correct"] += 1
+
+        results.append({
+            "item_id": ans.item_id,
+            "correct_answer": correct_str,
+            "user_answer": ans.user_answer,
+            "is_correct": is_correct,
+            "concept_id": concept_id,
+        })
+
+    n_total = len(results)
+    n_correct = sum(1 for r in results if r["is_correct"])
+    score = round(n_correct / n_total, 4) if n_total else 0.0
+
+    dao.log_sample_exam(
+        score=score,
+        n_questions=n_total,
+        passing_score=0.70,
+        notes=f"Timed mock exam — {body.elapsed_s}s",
+    )
+    dao.close_session(body.session_id)
+
+    return {
+        "score": score,
+        "n_correct": n_correct,
+        "n_total": n_total,
+        "elapsed_s": body.elapsed_s,
+        "by_category": by_category,
+        "results": results,
+    }
+
 
 @app.post("/ablation")
 def post_ablation(

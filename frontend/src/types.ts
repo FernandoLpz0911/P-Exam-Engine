@@ -63,6 +63,30 @@ export interface SampleExamIn {
   notes?: string
 }
 
+export interface MockExamProblem {
+  item_id: number
+  concept_id: string
+  concept_name: string
+  category: string
+  statement: string
+  choices: string[]
+}
+
+export interface MockExamResult {
+  score: number
+  n_correct: number
+  n_total: number
+  elapsed_s: number
+  by_category: Record<string, { correct: number; total: number }>
+  results: {
+    item_id: number
+    correct_answer: string | null
+    user_answer: string
+    is_correct: boolean
+    concept_id: string | null
+  }[]
+}
+
 export interface ConceptDetail {
   id: string
   name: string

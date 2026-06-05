@@ -1,4 +1,5 @@
-import type { AnswerOut, CardState, ConceptDetail, DKTStatus, JournalStats, NextOut, ReadinessOut, SampleExamIn, TrainOut } from './types'
+/** HTTP client for the FastAPI engine. All calls route through /api (Vite proxy). */
+import type { AnswerOut, CardState, ConceptDetail, DKTStatus, JournalStats, MockExamResult, NextOut, ReadinessOut, SampleExamIn, TrainOut } from './types'
 
 const BASE = '/api'
 
@@ -50,6 +51,22 @@ export const api = {
 
   getConcept: (conceptId: string) =>
     get<ConceptDetail>(`/concept/${conceptId}`),
+
+  startMockExam: (n = 30) =>
+    post<{ session_id: number; problems: import('./types').MockExamProblem[] }>(
+      `/mock-exam/start?n=${n}`
+    ),
+
+  gradeMockExam: (
+    sessionId: number,
+    answers: { item_id: number; user_answer: string }[],
+    elapsedS: number,
+  ) =>
+    post<MockExamResult>('/mock-exam/grade', {
+      session_id: sessionId,
+      answers,
+      elapsed_s: elapsedS,
+    }),
 
   chartUrl: (kind: 'timeline' | 'category' | 'predicted-vs-actual') =>
     `${BASE}/readiness/chart/${kind}`,

@@ -1,3 +1,6 @@
+"""Generators for general probability topics: set operations, combinatorics,
+conditional probability, independence, Bayes' theorem, density basics,
+expectation, variance, MGFs, and univariate transformations."""
 from __future__ import annotations
 
 from math import comb, factorial, perm

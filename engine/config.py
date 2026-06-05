@@ -1,3 +1,4 @@
+"""Runtime configuration — all values overridable via environment variables."""
 import os
 
 TARGET_RETENTION: float = float(os.getenv("TARGET_RETENTION", "0.9"))

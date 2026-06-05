@@ -53,6 +53,12 @@
   padding-bottom: 4px;
   border-bottom: 1px solid #1e4a6e;
 }
+.ss-theory-body h4.theory-h4 {
+  font-size: 13px;
+  font-weight: 600;
+  color: #9ecae1;
+  margin: 10px 0 4px;
+}
 .ss-theory-body p { margin: 4px 0; }
 .ss-theory-body li { margin: 2px 0 2px 18px; list-style: disc; }
 .ss-theory-body code {
