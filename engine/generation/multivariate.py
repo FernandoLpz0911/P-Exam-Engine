@@ -39,8 +39,9 @@ def gen_joint_basics(ask: str, ranges: dict, seed: int) -> Problem:
     else:
         raise ValueError(f"Unknown ask '{ask}' for joint_basics")
 
+    extra = {"x0": x0, "y0": y0} if ask == "joint_prob_region" else {}
     return Problem("joint_basics", ask, stmt, ans, make_mc_choices(ans, wrongs, rng),
-                   params={"k": k}, seed=seed)
+                   params={"k": k, **extra}, seed=seed)
 
 
 @register("marginal")
@@ -393,10 +394,12 @@ def gen_clt(ask: str, ranges: dict, seed: int) -> Problem:
     mu = round(1 / lam, 4)
     sigma2 = round(1 / lam ** 2, 4)
 
+    extra: dict = {}
     if ask == "clt_prob":
         # P(X̄ ≤ c) — approximate using CLT
         c = round(mu * rng.uniform(0.8, 1.2), 2)
         z = round((c - mu) / (sigma2 / n) ** 0.5, 4)
+        extra = {"c": c, "z": z}
         ans = round(float(norm.cdf(z)), 4)
         stmt = (
             f"X₁, …, X_{n} iid Exp(λ = {lam}). E[X] = {mu}, Var(X) = {sigma2}. "
@@ -408,6 +411,7 @@ def gen_clt(ask: str, ranges: dict, seed: int) -> Problem:
         # P(S_n > c) where S_n = ΣXᵢ
         c = round(n * mu * rng.uniform(0.8, 1.2), 1)
         z = round((c - n * mu) / (n * sigma2) ** 0.5, 4)
+        extra = {"c": c, "z": z}
         ans = round(float(norm.sf(z)), 4)
         stmt = (
             f"X₁, …, X_{n} iid Exp(λ = {lam}). S = X₁+…+X_{n}. "
@@ -419,7 +423,7 @@ def gen_clt(ask: str, ranges: dict, seed: int) -> Problem:
         raise ValueError(f"Unknown ask '{ask}' for clt")
 
     return Problem("clt", ask, stmt, ans, make_mc_choices(ans, wrongs, rng),
-                   params={"n": n, "lam": lam, "mu": mu, "sigma2": sigma2}, seed=seed)
+                   params={"n": n, "lam": lam, "mu": mu, "sigma2": sigma2, **extra}, seed=seed)
 
 
 @register("chebyshev")
@@ -430,6 +434,7 @@ def gen_chebyshev(ask: str, ranges: dict, seed: int) -> Problem:
     k = round(float(rng.uniform(1.5, 4.0)), 1)
     sigma = round(sigma2 ** 0.5, 4)
 
+    extra: dict = {}
     if ask == "chebyshev_bound":
         # P(|X - μ| ≥ k·σ) ≤ 1/k²
         ans = round(1 / k ** 2, 4)
@@ -442,6 +447,7 @@ def gen_chebyshev(ask: str, ranges: dict, seed: int) -> Problem:
     elif ask == "markov_bound":
         # P(X ≥ t) ≤ E[X]/t (assumes X ≥ 0)
         t = round(mu * rng.uniform(1.5, 3.0), 1)
+        extra = {"t": t}
         ans = round(mu / t, 4)
         stmt = (
             f"X ≥ 0, E[X] = {mu}. Find an upper bound on P(X ≥ {t}) via Markov's inequality."
@@ -451,4 +457,4 @@ def gen_chebyshev(ask: str, ranges: dict, seed: int) -> Problem:
         raise ValueError(f"Unknown ask '{ask}' for chebyshev")
 
     return Problem("chebyshev", ask, stmt, ans, make_mc_choices(ans, wrongs, rng),
-                   params={"mu": mu, "sigma2": sigma2, "k": k}, seed=seed)
+                   params={"mu": mu, "sigma2": sigma2, "k": k, **extra}, seed=seed)

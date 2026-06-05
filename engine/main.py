@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from engine.db import dao
 from engine.db.connection import get_connection
+from engine.feedback.compose import compose_feedback
 from engine.generation.base import generate, pick_ask
 from engine.scheduler import policy, store
 
@@ -37,6 +38,8 @@ class AnswerIn(BaseModel):
 class AnswerOut(BaseModel):
     is_correct: bool | None
     correct_answer: str | None
+    note: str | None = None
+    solution_steps: list[str] = []
     next_review_at: str
 
 
@@ -108,7 +111,7 @@ def get_next(session_id: int) -> NextOut:
             seed=problem_seed,
             problem_kind=f"{gen_spec['kind']}:{ask}",
             params_json=json.dumps(problem.params),
-            correct_answer=str(problem.correct_answer),
+            correct_answer=f"{problem.correct_answer:.4f}" if isinstance(problem.correct_answer, (int, float)) else str(problem.correct_answer),
         )
         return NextOut(
             item_id=item_id,
@@ -163,9 +166,22 @@ def post_answer(body: AnswerIn) -> AnswerOut:
         elapsed_ms=body.elapsed_ms,
     )
 
+    note: str | None = None
+    steps: list[str] = []
+    details = dao.get_interaction_details(body.item_id)
+    if details and ":" in details["problem_kind"]:
+        kind, ask = details["problem_kind"].split(":", 1)
+        fb = compose_feedback(
+            kind, ask, details["params"], body.user_answer, is_correct
+        )
+        note = fb["note"]
+        steps = fb["solution_steps"]
+
     return AnswerOut(
         is_correct=is_correct,
         correct_answer=correct_answer_str,
+        note=note,
+        solution_steps=steps,
         next_review_at=updated.due.isoformat() if updated.due else "",
     )
 

@@ -80,18 +80,18 @@ problems are reproducible from `(kind, ask, params, seed)`.
 Goal: instant, always-correct feedback — a worked solution plus a diagnosis of the
 student's specific error. Zero external dependencies.
 
-- [ ] **P4.1** `feedback/solve.py`: one `solve_<kind>_<ask>()` per generator variant,
+- [x] **P4.1** `feedback/solve.py`: one `solve_<kind>_<ask>()` per generator variant,
       returning `Solved(answer, steps, intermediates)`. Reuse the generator's computation;
       do not recompute the answer independently.
-- [ ] **P4.2** `feedback/render.py`: `Solved` → client payload (LaTeX/text steps).
-- [ ] **P4.3** `feedback/misconceptions.py`: distractor tag → note template + generic
+- [x] **P4.2** `feedback/render.py`: `Solved` → client payload (LaTeX/text steps).
+- [x] **P4.3** `feedback/misconceptions.py`: distractor tag → note template + generic
       fallback (`FEEDBACK.md` §3). Every distractor tag must have a mapped note.
-- [ ] **P4.4** `feedback/compose.py`: `(problem, user_answer, distractor_tag)` →
+- [x] **P4.4** `feedback/compose.py`: `(problem, user_answer, distractor_tag)` →
       `{note?, solution_steps}`. Note only when wrong; solution always available.
-- [ ] **P4.5** **Cross-check test (non-negotiable):** every `solve_*` final-step value
+- [x] **P4.5** **Cross-check test (non-negotiable):** every `solve_*` final-step value
       equals the generator's `correct_answer` for the same `(params, seed)`. This guards
       both generators at once.
-- [ ] **P4.6** `/answer` returns `{is_correct, correct_answer, note?, solution_steps,
+- [x] **P4.6** `/answer` returns `{is_correct, correct_answer, note?, solution_steps,
       next_review_at}`. Forced solution on wrong; collapsible on correct.
 - [ ] **P4.7** Error-correction loop: on a wrong answer, have `scheduler/policy.py`
       surface a fresh problem of the same `(kind, ask)` within the next 1–3 items.

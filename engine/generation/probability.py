@@ -74,8 +74,9 @@ def gen_combinatorics(ask: str, ranges: dict, seed: int) -> Problem:
     else:
         raise ValueError(f"Unknown ask '{ask}' for combinatorics")
 
+    extra = {"r1": r1, "r2": r2, "r3": r3} if ask == "multinomial" else {}
     return Problem("combinatorics", ask, stmt, ans, make_mc_choices(ans, wrongs, rng),
-                   params={"n": n, "r": r}, seed=seed, tolerance=0.5)
+                   params={"n": n, "r": r, **extra}, seed=seed, tolerance=0.5)
 
 
 @register("addition_rule")
@@ -251,18 +252,21 @@ def gen_density_basics(ask: str, ranges: dict, seed: int) -> Problem:
     k = int(rng.integers(1, 5))  # power: f(x) = c * x^k on [0,1]
     c = k + 1  # normalization constant
 
+    extra: dict = {}
     if ask == "normalize_constant":
         ans = float(c)
         stmt = f"f(x) = c·x^{k} for 0 < x < 1 (0 otherwise). Find c so that f is a valid PDF."
         wrongs = [float(k), float(1 / c), float(c + 1)]
     elif ask == "cdf_from_pdf":
         t = round(float(rng.uniform(0.2, 0.9)), 2)
+        extra = {"t": t}
         ans = round(t ** (k + 1), 4)
         stmt = f"f(x) = {c}·x^{k} for 0 < x < 1. Find P(X ≤ {t})."
         wrongs = [round(c * t ** k, 4), round(t ** k, 4), round(1 - t ** (k + 1), 4)]
     elif ask == "prob_interval":
         lo = round(float(rng.uniform(0.1, 0.4)), 2)
         hi = round(float(rng.uniform(0.6, 0.95)), 2)
+        extra = {"lo": lo, "hi": hi}
         ans = round(hi ** (k + 1) - lo ** (k + 1), 4)
         stmt = f"f(x) = {c}·x^{k} for 0 < x < 1. Find P({lo} < X < {hi})."
         wrongs = [round(c * (hi - lo), 4), round(hi ** k - lo ** k, 4),
@@ -271,7 +275,7 @@ def gen_density_basics(ask: str, ranges: dict, seed: int) -> Problem:
         raise ValueError(f"Unknown ask '{ask}' for density_basics")
 
     return Problem("density_basics", ask, stmt, ans, make_mc_choices(ans, wrongs, rng),
-                   params={"k": k}, seed=seed)
+                   params={"k": k, **extra}, seed=seed)
 
 
 @register("expectation_generic")
@@ -378,9 +382,11 @@ def gen_transformation_univariate(ask: str, ranges: dict, seed: int) -> Problem:
     rng = np.random.default_rng(seed)
     lam = round(float(rng.uniform(0.5, 3.0)), 2)
 
+    extra: dict = {}
     if ask == "cdf_method":
         # X ~ Exp(λ), Y = X². Find P(Y ≤ y₀) = P(X ≤ √y₀) = 1 - e^{-λ√y₀}
         y0 = round(float(rng.uniform(0.5, 4.0)), 2)
+        extra = {"y0": y0}
         ans = round(float(1 - np.exp(-lam * y0 ** 0.5)), 4)
         stmt = (
             f"X ~ Exponential(λ = {lam}). Let Y = X². "
@@ -393,6 +399,7 @@ def gen_transformation_univariate(ask: str, ranges: dict, seed: int) -> Problem:
         # X ~ U(0,1), Y = X², f_Y(y) = 1/(2√y) for 0 < y < 1
         # Evaluate at y₀: f_Y(y₀) = 1/(2√y₀)
         y0 = round(float(rng.uniform(0.1, 0.9)), 2)
+        extra = {"y0": y0}
         ans = round(1 / (2 * y0 ** 0.5), 4)
         stmt = (
             f"X ~ Uniform(0, 1). Let Y = X². "
@@ -405,7 +412,7 @@ def gen_transformation_univariate(ask: str, ranges: dict, seed: int) -> Problem:
 
     return Problem("transformation_univariate", ask, stmt, ans,
                    make_mc_choices(ans, wrongs, rng),
-                   params={"lam": lam}, seed=seed)
+                   params={"lam": lam, **extra}, seed=seed)
 
 
 @register("percentile")
@@ -413,8 +420,10 @@ def gen_percentile(ask: str, ranges: dict, seed: int) -> Problem:
     rng = np.random.default_rng(seed)
     lam = round(float(rng.uniform(0.5, 3.0)), 2)
 
+    extra: dict = {}
     if ask == "percentile":
         p = int(rng.choice([25, 75, 90]))
+        extra = {"p": p / 100}
         ans = round(float(-np.log(1 - p / 100) / lam), 4)
         stmt = (
             f"X ~ Exponential(λ = {lam}). Find the {p}th percentile "
@@ -431,4 +440,4 @@ def gen_percentile(ask: str, ranges: dict, seed: int) -> Problem:
         raise ValueError(f"Unknown ask '{ask}' for percentile")
 
     return Problem("percentile", ask, stmt, ans, make_mc_choices(ans, wrongs, rng),
-                   params={"lam": lam}, seed=seed)
+                   params={"lam": lam, **extra}, seed=seed)

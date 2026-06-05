@@ -151,3 +151,18 @@ def get_interaction_correct_answer(item_id: int) -> str | None:
             "SELECT correct_answer FROM interaction WHERE id = ?", (item_id,)
         ).fetchone()
     return row["correct_answer"] if row else None
+
+
+def get_interaction_details(item_id: int) -> dict | None:
+    """Return problem_kind and params dict for a given interaction id."""
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT problem_kind, params_json FROM interaction WHERE id = ?",
+            (item_id,),
+        ).fetchone()
+    if row is None:
+        return None
+    return {
+        "problem_kind": row["problem_kind"],
+        "params": json.loads(row["params_json"]),
+    }
