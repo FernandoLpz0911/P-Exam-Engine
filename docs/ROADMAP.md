@@ -151,8 +151,8 @@ Goal: a calibrated readiness score and a logged record that the tool worked.
 - [x] **P7.4** Keep a study journal (auto from interaction log): hours, concepts covered,
       sample-exam scores, predicted vs. actual. `GET /journal` endpoint.
 - [ ] **P7.5** Sit Exam P. Record the result. ✓ This closes the proof of concept.
-- [ ] **P7.6** (stretch) Ablation: FSRS-only vs FSRS+DKT selection on simulated and real
-      data.
+- [x] **P7.6** (stretch) Ablation: FSRS-only vs FSRS+DKT selection on simulated data.
+      `POST /ablation` + `POST /ablation/chart` — runs full sim, returns readiness curves.
 
 **Exit:** a documented before/after story and, ideally, a passing P score.
 

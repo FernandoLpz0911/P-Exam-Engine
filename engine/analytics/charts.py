@@ -3,10 +3,9 @@ from __future__ import annotations
 
 import io
 
-import matplotlib
-matplotlib.use("Agg")  # no display needed
-import matplotlib.pyplot as plt
+import matplotlib; matplotlib.use("Agg")  # must precede pyplot import
 import matplotlib.dates as mdates
+import matplotlib.pyplot as plt
 from datetime import datetime
 
 
@@ -97,6 +96,38 @@ def category_mastery(detail: dict) -> bytes:
 
     ax.set_title("Per-Category Mastery", color="#e2e8f0", fontsize=12, pad=10)
     ax.legend(fontsize=9, framealpha=0.2, labelcolor="#e2e8f0")
+    fig.tight_layout()
+    return _fig_to_png(fig)
+
+
+def ablation_comparison(fsrs_log: list[dict], dkt_log: list[dict],
+                        pass_threshold: float = 0.70) -> bytes:
+    """Line chart comparing FSRS-only vs DKT-hybrid readiness curves."""
+    fig, ax = plt.subplots(figsize=(8, 4), facecolor="#0f1117")
+    ax.set_facecolor("#1a1d27")
+
+    if fsrs_log:
+        steps_f = [d["step"] for d in fsrs_log]
+        scores_f = [d["readiness"] for d in fsrs_log]
+        ax.plot(steps_f, scores_f, color="#8892a4", linewidth=2, label="FSRS-only")
+
+    if dkt_log:
+        steps_d = [d["step"] for d in dkt_log]
+        scores_d = [d["readiness"] for d in dkt_log]
+        ax.plot(steps_d, scores_d, color="#6c8ef5", linewidth=2, label="FSRS+DKT")
+
+    ax.axhline(pass_threshold, color="#4ade80", linewidth=1.2,
+               linestyle="--", alpha=0.7, label=f"Pass ({pass_threshold:.0%})")
+
+    ax.set_xlim(left=0)
+    ax.set_ylim(0, 1.05)
+    ax.set_xlabel("Study steps", color="#8892a4", fontsize=10)
+    ax.set_ylabel("Readiness", color="#8892a4", fontsize=10)
+    ax.tick_params(colors="#8892a4", labelsize=9)
+    for spine in ax.spines.values():
+        spine.set_edgecolor("#2e3245")
+    ax.legend(fontsize=10, framealpha=0.2, labelcolor="#e2e8f0")
+    ax.set_title("Ablation: FSRS-only vs FSRS+DKT", color="#e2e8f0", fontsize=12, pad=10)
     fig.tight_layout()
     return _fig_to_png(fig)
 

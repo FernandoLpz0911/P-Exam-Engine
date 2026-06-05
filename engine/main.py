@@ -370,6 +370,37 @@ def get_journal() -> dict:
     }
 
 
+# ── Ablation (P7.6) ───────────────────────────────────────────────────────────
+
+@app.post("/ablation")
+def post_ablation(
+    n_warmup_sessions: int = 15,
+    n_warmup_steps: int = 25,
+    n_trial_steps: int = 300,
+    n_epochs: int = 30,
+    seed: int = 42,
+) -> dict:
+    """Run ablation study (takes ~30–120s). Returns FSRS-only vs DKT-hybrid curves."""
+    from engine.analytics.ablation import run_ablation
+    return run_ablation(
+        n_warmup_sessions=n_warmup_sessions,
+        n_warmup_steps=n_warmup_steps,
+        n_trial_steps=n_trial_steps,
+        n_epochs=n_epochs,
+        seed=seed,
+    )
+
+
+@app.post("/ablation/chart")
+def post_ablation_chart() -> object:
+    """Run ablation and return comparison PNG directly."""
+    from fastapi.responses import Response
+    from engine.analytics.ablation import run_ablation
+    result = run_ablation()
+    png = charts.ablation_comparison(result["fsrs_only"], result["dkt_hybrid"])
+    return Response(content=png, media_type="image/png")
+
+
 def _grade_answer(user_answer: str, correct_answer: str, tolerance: float = 1e-4) -> bool:
     """Exact string match (MC) or float within tolerance (free-response)."""
     if user_answer.strip() == correct_answer.strip():
