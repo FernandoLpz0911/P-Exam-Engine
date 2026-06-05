@@ -10,13 +10,15 @@ from engine.scheduler.fsrs_core import retrievability
 from engine.scheduler.store import CardState
 
 
-def next_concept() -> Concept | None:
+def next_concept(
+    weakness: dict[str, float] | None = None,
+) -> Concept | None:
     """Select the highest-priority concept for the next study item.
 
     Priority order:
       0. Retry queue — same (kind, ask) as a recently missed problem.
-      1. Overdue review cards — ranked by elapsed / stability (most forgotten first)
-         weighted by exam_weight_tier.
+      1. Overdue review cards — ranked by weakness × exam_weight_tier.
+         weakness = 1 − P(correct) from DKT when active, else FSRS urgency.
       2. New/frontier concepts — ranked by exam_weight_tier.
 
     Returns None when everything is due in the future.
@@ -43,7 +45,11 @@ def next_concept() -> Concept | None:
         if cs.reps == 0:
             frontier.append((concept.exam_weight_tier, concept))
         elif cs.due is not None and cs.due <= now:
-            score = _urgency(cs, now) * concept.exam_weight_tier
+            if weakness is not None:
+                w = weakness.get(concept.id, 0.5)
+            else:
+                w = _urgency(cs, now)
+            score = w * concept.exam_weight_tier
             overdue.append((score, concept))
 
     if overdue:

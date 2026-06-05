@@ -166,3 +166,26 @@ def get_interaction_details(item_id: int) -> dict | None:
         "problem_kind": row["problem_kind"],
         "params": json.loads(row["params_json"]),
     }
+
+
+def get_interaction_history(limit: int = 1000) -> list[tuple[str, bool]]:
+    """Return recent (concept_id, is_correct) pairs for DKT inference, oldest first."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT concept_id, is_correct FROM interaction
+            WHERE is_correct IS NOT NULL
+            ORDER BY id DESC LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+    return [(row["concept_id"], bool(row["is_correct"])) for row in reversed(rows)]
+
+
+def count_answered_interactions() -> int:
+    """Return total number of answered interactions (for DKT gate check)."""
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT COUNT(*) AS n FROM interaction WHERE is_correct IS NOT NULL"
+        ).fetchone()
+    return row["n"] if row else 0

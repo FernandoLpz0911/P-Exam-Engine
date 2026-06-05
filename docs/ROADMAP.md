@@ -103,17 +103,17 @@ misconception note; a same-type retry appears shortly after. No model, no latenc
 
 Goal: a trained LSTM improves next-concept selection and powers readiness.
 
-- [ ] **P5.1** `tracing/dataset.py`: SQLite interactions → padded `(concept, correct)`
+- [x] **P5.1** `tracing/dataset.py`: SQLite interactions → padded `(concept, correct)`
       sequences, split by session.
-- [ ] **P5.2** `tracing/model.py` DKT LSTM (`KNOWLEDGE_TRACING_DKT.md` §2).
-- [ ] **P5.3** `tracing/train.py` loop: BCE+mask, grad clip, AUC eval, checkpoint, logs.
-- [ ] **P5.4** `tracing/infer.py`: load checkpoint → P(correct) per concept for current
+- [x] **P5.2** `tracing/model.py` DKT LSTM (`KNOWLEDGE_TRACING_DKT.md` §2).
+- [x] **P5.3** `tracing/train.py` loop: BCE+mask, grad clip, AUC eval, checkpoint, logs.
+- [x] **P5.4** `tracing/infer.py`: load checkpoint → P(correct) per concept for current
       history.
-- [ ] **P5.5** `POST /train` triggers retrain; gate activation on `DKT_MIN_INTERACTIONS`
+- [x] **P5.5** `POST /train` triggers retrain; gate activation on `DKT_MIN_INTERACTIONS`
       and a val-AUC floor.
-- [ ] **P5.6** Hybrid `/next`: when DKT active, use `1 − P(correct)` as the weakness term;
+- [x] **P5.6** Hybrid `/next`: when DKT active, use `1 − P(correct)` as the weakness term;
       else FSRS-only.
-- [ ] **P5.7** Generate synthetic interaction data (simulated student) to validate the
+- [x] **P5.7** Generate synthetic interaction data (simulated student) to validate the
       training pipeline before you have real volume.
 
 **Exit:** `/train` produces a checkpoint with val-AUC > floor; `/next` ranking shifts to

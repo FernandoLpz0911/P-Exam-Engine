@@ -5,11 +5,14 @@ import torch
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
+from engine.config import DKT_MIN_AUC, DKT_MIN_INTERACTIONS
 from engine.db import dao
 from engine.db.connection import get_connection
 from engine.feedback.compose import compose_feedback
 from engine.generation.base import generate, pick_ask
 from engine.scheduler import policy, retry, store
+from engine.tracing import infer as dkt_infer
+from engine.tracing.train import train as dkt_train
 
 app = FastAPI(title="Exam Prep Engine", version="0.1.0")
 
@@ -89,7 +92,13 @@ def close_session(session_id: int) -> dict:
 
 @app.get("/next", response_model=NextOut)
 def get_next(session_id: int) -> NextOut:
-    concept = policy.next_concept()
+    weakness: dict[str, float] | None = None
+    if dkt_infer.dkt_is_active():
+        history = dao.get_interaction_history()
+        preds = dkt_infer.predict(history)
+        if preds:
+            weakness = {cid: 1.0 - p for cid, p in preds.items()}
+    concept = policy.next_concept(weakness=weakness)
     if concept is None:
         return NextOut(
             item_id=None,
@@ -186,6 +195,63 @@ def post_answer(body: AnswerIn) -> AnswerOut:
         solution_steps=steps,
         next_review_at=updated.due.isoformat() if updated.due else "",
     )
+
+
+class TrainOut(BaseModel):
+    val_auc: float | None
+    best_epoch: int | None
+    n_interactions: int
+    epochs_run: int
+    checkpoint_path: str | None
+    dkt_active: bool
+    error: str | None = None
+
+
+@app.post("/train", response_model=TrainOut)
+def post_train() -> TrainOut:
+    result = dkt_train()
+    return TrainOut(
+        val_auc=result.get("val_auc") if result.get("val_auc") == result.get("val_auc") else None,
+        best_epoch=result.get("best_epoch"),
+        n_interactions=result["n_interactions"],
+        epochs_run=result["epochs_run"],
+        checkpoint_path=result.get("checkpoint_path"),
+        dkt_active=dkt_infer.dkt_is_active(),
+        error=result.get("error"),
+    )
+
+
+@app.get("/state")
+def get_state() -> dict:
+    """Return FSRS card state for every concept (for the dashboard)."""
+    concepts = dao.get_all_concepts()
+    states = []
+    for c in concepts:
+        cs = store.get_or_create(c.id)
+        states.append({
+            "concept_id": c.id,
+            "concept_name": c.name,
+            "reps": cs.reps,
+            "lapses": cs.lapses,
+            "stability": cs.stability,
+            "due": cs.due.isoformat() if cs.due else None,
+            "state": cs.state,
+        })
+    return {"states": states}
+
+
+@app.get("/dkt/status")
+def get_dkt_status() -> dict:
+    """Return DKT gate status and checkpoint metadata."""
+    n = dao.count_answered_interactions()
+    meta = dkt_infer.checkpoint_meta()
+    return {
+        "n_interactions": n,
+        "dkt_min_interactions": DKT_MIN_INTERACTIONS,
+        "dkt_min_auc": DKT_MIN_AUC,
+        "checkpoint": meta,
+        "dkt_active": dkt_infer.dkt_is_active(),
+    }
 
 
 def _grade_answer(user_answer: str, correct_answer: str, tolerance: float = 1e-4) -> bool:
