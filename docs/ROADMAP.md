@@ -10,70 +10,71 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 
 Goal: tools verified, repo scaffolded, three smoke tests pass.
 
-- [ ] **P0.1** Install Python 3.11+, create `.venv`, `pip install -r requirements.txt`.
-- [ ] **P0.2** Install PyTorch CUDA build; verify `torch.cuda.is_available()` is `True`
+- [x] **P0.1** Install Python 3.11+, create `.venv`, `pip install -r requirements.txt`.
+- [x] **P0.2** Install PyTorch CUDA build; verify `torch.cuda.is_available()` is `True`
       and device is the GTX 1660 Super.
-- [ ] **P0.3** Confirm SciPy is working: `from scipy.stats import binom, norm` and a
+- [x] **P0.3** Confirm SciPy is working: `from scipy.stats import binom, norm` and a
       sample `binom.pmf` / `norm.cdf` compute.
-- [ ] **P0.4** Scaffold `engine/` package per `CLAUDE.md` §4 with empty modules + `main.py`.
-- [ ] **P0.5** FastAPI `GET /health` returns `{cuda, db}` status booleans.
-- [ ] **P0.6** Set up `pytest` + `ruff`; CI-style `make test` / `make lint` shortcuts.
+- [x] **P0.4** Scaffold `engine/` package per `CLAUDE.md` §4 with empty modules + `main.py`.
+- [x] **P0.5** FastAPI `GET /health` returns `{cuda, db}` status booleans.
+- [x] **P0.6** Set up `pytest` + `ruff`; CI-style `make test` / `make lint` shortcuts.
 
-**Exit:** `/health` shows all green; `pytest` runs (even with zero tests).
+**Exit:** `/health` shows all green; `pytest` runs (even with zero tests). ✓
 
 ## Phase 1 — Concept graph & data layer
 
 Goal: the seed graph lives in SQLite and is queryable.
 
-- [ ] **P1.1** Create SQLite schema from `docs/DATA_MODELS.md` §1 (`engine/db/schema.sql`).
-- [ ] **P1.2** `engine/db/seed.py`: load `data/concept_graph.seed.json` → `concept` +
+- [x] **P1.1** Create SQLite schema from `docs/DATA_MODELS.md` §1 (`engine/db/schema.sql`).
+- [x] **P1.2** `engine/db/seed.py`: load `data/concept_graph.seed.json` → `concept` +
       `concept_prereq`. Reject cycles / dangling prereqs on load.
-- [ ] **P1.3** Data-access layer (`engine/db/dao.py`): get concept, prereqs, all nodes/edges.
-- [ ] **P1.4** `GET /concepts` returns nodes + edges (for the dashboard graph view).
-- [ ] **P1.5** Assign + persist the stable `concept_index` map (`tracing/concept_index.json`).
+- [x] **P1.3** Data-access layer (`engine/db/dao.py`): get concept, prereqs, all nodes/edges.
+- [x] **P1.4** `GET /concepts` returns nodes + edges (for the dashboard graph view).
+- [x] **P1.5** Assign + persist the stable `concept_index` map (`tracing/concept_index.json`).
 
-**Exit:** `GET /concepts` returns all 44 nodes with prerequisites.
+**Exit:** `GET /concepts` returns all 44 nodes with prerequisites. ✓
 
 ## Phase 2 — FSRS scheduler (the core loop)
 
 Goal: a working spaced-repetition study loop with **no ML and no LLM yet**.
 
-- [ ] **P2.1** `scheduler/fsrs_core.py` pure functions (retrievability, D/S updates,
+- [x] **P2.1** `scheduler/fsrs_core.py` pure functions (retrievability, D/S updates,
       interval). Depend on `py-fsrs` *and* implement in NumPy; cross-test them.
-- [ ] **P2.2** Unit + property tests from `docs/SCHEDULER_FSRS.md` §6 (do this with P2.1).
-- [ ] **P2.3** `scheduler/store.py` read/write `card_state`; initialize new cards.
-- [ ] **P2.4** `scheduler/mastery.py` prerequisite unlocking + mastery gate (graph walk).
-- [ ] **P2.5** `scheduler/policy.py` `/next` ranking: due ∪ frontier, `weakness × weight`,
+- [x] **P2.2** Unit + property tests from `docs/SCHEDULER_FSRS.md` §6 (do this with P2.1).
+- [x] **P2.3** `scheduler/store.py` read/write `card_state`; initialize new cards.
+- [x] **P2.4** `scheduler/mastery.py` prerequisite unlocking + mastery gate (graph walk).
+- [x] **P2.5** `scheduler/policy.py` `/next` ranking: due ∪ frontier, `weakness × weight`,
       interleave categories.
-- [ ] **P2.6** `POST /answer` (placeholder problems ok): grade flag in → grade mapping →
+- [x] **P2.6** `POST /answer` (placeholder problems ok): grade flag in → grade mapping →
       FSRS update → persist → return `next_review_at`.
-- [ ] **P2.7** `session` create/close; log every interaction row.
+- [x] **P2.7** `session` create/close; log every interaction row.
 
 **Exit:** you can loop `/next` → `/answer` repeatedly and watch due dates + card states
-evolve sensibly. This is already a usable (if bare) study tool.
+evolve sensibly. ✓
 
 ## Phase 3 — Algorithmic problem generator
 
 Goal: infinite real Exam P problems with guaranteed-correct answers.
 
-- [ ] **P3.1** `generation/base.py`: `Problem` dataclass + `generate()` dispatcher +
+- [x] **P3.1** `generation/base.py`: `Problem` dataclass + `generate()` dispatcher +
       distractor helpers.
-- [ ] **P3.2** `generation/discrete.py` (binomial, poisson, geometric, negbinom,
+- [x] **P3.2** `generation/discrete.py` (binomial, poisson, geometric, negbinom,
       hypergeom, discrete uniform, bernoulli).
-- [ ] **P3.3** `generation/continuous.py` (normal, exponential, gamma, continuous uniform,
-      beta, lognormal, chi-square).
-- [ ] **P3.4** `generation/probability.py` (set/axioms/conditional/independence/bayes/
+- [x] **P3.3** `generation/continuous.py` (normal, exponential, gamma, continuous uniform,
+      beta, lognormal, chi-square, moments, pareto, weibull).
+- [x] **P3.4** `generation/probability.py` (set/axioms/conditional/independence/bayes/
       counting).
-- [ ] **P3.5** `generation/multivariate.py` (joint, marginal, conditional, covariance,
-      correlation, conditional/total expectation, sums, order statistics, CLT, chebyshev).
-- [ ] **P3.6** Distractor recipes keyed to misconceptions (`PROBLEM_GENERATION.md` §3).
-- [ ] **P3.7** Answer-key unit tests for **every** generator (non-negotiable) + hypothesis
+- [x] **P3.5** `generation/multivariate.py` (joint, marginal, conditional, covariance,
+      correlation, conditional/total expectation, sums, order statistics, CLT, chebyshev,
+      transformations_multi).
+- [x] **P3.6** Distractor recipes keyed to misconceptions (`PROBLEM_GENERATION.md` §3).
+- [x] **P3.7** Answer-key unit tests for **every** generator (non-negotiable) + hypothesis
       invariants.
-- [ ] **P3.8** Wire `/next` to emit a real generated problem; `/answer` grades against the
+- [x] **P3.8** Wire `/next` to emit a real generated problem; `/answer` grades against the
       computed answer (MC exact, free-response within tolerance) and logs seed+params.
 
 **Exit:** `/next` serves a real, varied Exam P problem each call; grading is correct;
-problems are reproducible from `(kind, ask, params, seed)`.
+problems are reproducible from `(kind, ask, params, seed)`. ✓
 
 ## Phase 4 — Deterministic feedback (no LLM)
 
@@ -97,7 +98,7 @@ student's specific error. Zero external dependencies.
       surface a fresh problem of the same `(kind, ask)` within the next 1–3 items.
 
 **Exit:** wrong answers instantly produce a correct worked solution + a specific
-misconception note; a same-type retry appears shortly after. No model, no latency.
+misconception note; a same-type retry appears shortly after. No model, no latency. ✓
 
 ## Phase 5 — DKT knowledge tracing
 
@@ -117,7 +118,7 @@ Goal: a trained LSTM improves next-concept selection and powers readiness.
       training pipeline before you have real volume.
 
 **Exit:** `/train` produces a checkpoint with val-AUC > floor; `/next` ranking shifts to
-DKT-driven weakness once enough data exists; FSRS-only path still works below the gate.
+DKT-driven weakness once enough data exists; FSRS-only path still works below the gate. ✓
 
 ## Phase 6 — Frontend & dashboard
 
@@ -131,11 +132,13 @@ Goal: a real study UI and a knowledge dashboard.
       train button.
 - [x] **P6.4** Concept-graph view (nodes colored by mastery) from `/concepts` + `/state`
       — rendered as sortable concept table with state tags and stability bars.
-- [ ] **P6.5** (optional) Node + TypeScript Express **BFF** in `bff/` — add only if
+- [x] **P6.5** Mock exam mode: 30-question timed session, per-category results, score
+      vs. 70% pass threshold. `POST /mock-exam/start` + `POST /mock-exam/grade`.
+- [ ] **P6.6** (optional) Node + TypeScript Express **BFF** in `bff/` — add only if
       multi-user/auth is now in scope.
 
 **Exit:** you can run a full study session in the browser and see your knowledge state
-and readiness update.
+and readiness update. ✓
 
 ## Phase 7 — Readiness model & validation (the proof of concept)
 

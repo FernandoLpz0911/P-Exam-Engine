@@ -283,13 +283,16 @@ export default function StudySession() {
       )}
 
       {phase === 'question' && problem.choices && (
-        <button
-          className="btn-primary ss-submit"
-          onClick={handleSubmit}
-          disabled={selected === null}
-        >
-          Submit
-        </button>
+        <div className="ss-submit-row">
+          <button
+            className="btn-primary ss-submit"
+            onClick={handleSubmit}
+            disabled={selected === null}
+          >
+            Submit
+          </button>
+          <span className="ss-kbd-hint">A B C D to pick · Enter to submit / advance</span>
+        </div>
       )}
 
       {phase === 'answered' && feedback && (

@@ -26,6 +26,7 @@ dev:
 	$(UVICORN) engine.main:app --reload & cd frontend && npm run dev
 
 seed:
+	$(PYTHON) scripts/write_theory.py
 	$(PYTHON) -m engine.db.seed
 
 reset-db:
