@@ -3,6 +3,7 @@ import secrets
 
 import torch
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from engine.config import DKT_MIN_AUC, DKT_MIN_INTERACTIONS
@@ -15,6 +16,13 @@ from engine.tracing import infer as dkt_infer
 from engine.tracing.train import train as dkt_train
 
 app = FastAPI(title="Exam Prep Engine", version="0.1.0")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],  # Vite dev server
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 class SessionOut(BaseModel):

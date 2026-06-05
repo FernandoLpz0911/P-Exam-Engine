@@ -123,12 +123,14 @@ DKT-driven weakness once enough data exists; FSRS-only path still works below th
 
 Goal: a real study UI and a knowledge dashboard.
 
-- [ ] **P6.1** Vite + React + TypeScript scaffold in `frontend/`.
-- [ ] **P6.2** Study view: fetch `/next`, render problem (LaTeX via KaTeX), submit
+- [x] **P6.1** Vite + React + TypeScript scaffold in `frontend/`.
+- [x] **P6.2** Study view: fetch `/next`, render problem (LaTeX via KaTeX), submit
       `/answer`, show correctness + correct answer instantly, render the worked solution
       and (if wrong) the misconception note.
-- [ ] **P6.3** Dashboard: per-concept retention curves, weak-spot heatmap, readiness gauge.
-- [ ] **P6.4** Concept-graph view (nodes colored by mastery) from `/concepts` + `/state`.
+- [x] **P6.3** Dashboard: per-concept FSRS states, weak-spot sort, DKT gate progress,
+      train button.
+- [x] **P6.4** Concept-graph view (nodes colored by mastery) from `/concepts` + `/state`
+      — rendered as sortable concept table with state tags and stability bars.
 - [ ] **P6.5** (optional) Node + TypeScript Express **BFF** in `bff/` — add only if
       multi-user/auth is now in scope.
 

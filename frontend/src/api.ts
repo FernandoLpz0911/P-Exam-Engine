@@ -1,0 +1,38 @@
+import type { AnswerOut, CardState, DKTStatus, NextOut, TrainOut } from './types'
+
+const BASE = '/api'
+
+async function post<T>(path: string, body?: unknown): Promise<T> {
+  const resp = await fetch(`${BASE}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  })
+  if (!resp.ok) throw new Error(`POST ${path} → ${resp.status}`)
+  return resp.json() as Promise<T>
+}
+
+async function get<T>(path: string): Promise<T> {
+  const resp = await fetch(`${BASE}${path}`)
+  if (!resp.ok) throw new Error(`GET ${path} → ${resp.status}`)
+  return resp.json() as Promise<T>
+}
+
+export const api = {
+  createSession: () => post<{ session_id: number; started_at: string }>('/session'),
+
+  getNext: (sessionId: number) =>
+    get<NextOut>(`/next?session_id=${sessionId}`),
+
+  postAnswer: (itemId: number, userAnswer: string, elapsedMs: number) =>
+    post<AnswerOut>('/answer', { item_id: itemId, user_answer: userAnswer, elapsed_ms: elapsedMs }),
+
+  getState: () =>
+    get<{ states: CardState[] }>('/state'),
+
+  getDKTStatus: () =>
+    get<DKTStatus>('/dkt/status'),
+
+  train: () =>
+    post<TrainOut>('/train'),
+}
