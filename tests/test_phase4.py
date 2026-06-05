@@ -440,6 +440,66 @@ class TestComposeFeedback:
         assert "solution_steps" in fb
 
 
+# ── P4.7 retry queue unit tests ──────────────────────────────────────────────
+
+class TestRetryQueue:
+    def setup_method(self):
+        from engine.scheduler import retry
+        retry.clear()
+
+    def test_enqueue_dequeue(self):
+        from engine.scheduler import retry
+        retry.enqueue("uv.exponential", "exponential", "mean")
+        entry = retry.dequeue()
+        assert entry == {"concept_id": "uv.exponential", "kind": "exponential",
+                         "ask": "mean"}
+
+    def test_dequeue_empty_returns_none(self):
+        from engine.scheduler import retry
+        assert retry.dequeue() is None
+
+    def test_pending_count(self):
+        from engine.scheduler import retry
+        retry.enqueue("uv.normal", "normal", "cdf")
+        assert retry.pending() == 1
+        retry.dequeue()
+        assert retry.pending() == 0
+
+    def test_wrong_answer_enqueues_retry(self, seeded_db):
+        from engine.scheduler import retry
+        retry.clear()
+        session_id = client.post("/session").json()["session_id"]
+        nxt = client.get(f"/next?session_id={session_id}").json()
+        if nxt["item_id"] is None or nxt["choices"] is None:
+            pytest.skip("No MC problem available")
+        from engine.db.dao import get_interaction_correct_answer
+        correct = get_interaction_correct_answer(nxt["item_id"])
+        wrong = next((c for c in nxt["choices"] if c != correct), None)
+        if wrong is None:
+            pytest.skip("No distinct wrong choice found")
+        resp = client.post("/answer", json={
+            "item_id": nxt["item_id"], "user_answer": wrong, "elapsed_ms": 0
+        }).json()
+        if resp["is_correct"] is False:
+            assert retry.pending() == 1
+
+    def test_correct_answer_no_enqueue(self, seeded_db):
+        from engine.scheduler import retry
+        retry.clear()
+        session_id = client.post("/session").json()["session_id"]
+        nxt = client.get(f"/next?session_id={session_id}").json()
+        if nxt["item_id"] is None:
+            pytest.skip("No items due")
+        from engine.db.dao import get_interaction_correct_answer
+        correct = get_interaction_correct_answer(nxt["item_id"])
+        if correct in (None, "N/A"):
+            pytest.skip("No correct answer stored")
+        client.post("/answer", json={
+            "item_id": nxt["item_id"], "user_answer": correct, "elapsed_ms": 0
+        })
+        assert retry.pending() == 0
+
+
 # ── Endpoint integration (P4.6) ───────────────────────────────────────────────
 
 client = TestClient(app)

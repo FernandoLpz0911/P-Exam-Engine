@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import copy
 from datetime import datetime, timezone
 
 from engine.db import dao
 from engine.db.dao import Concept
-from engine.scheduler import mastery, store
+from engine.scheduler import mastery, retry, store
 from engine.scheduler.fsrs_core import retrievability
 from engine.scheduler.store import CardState
 
@@ -13,12 +14,21 @@ def next_concept() -> Concept | None:
     """Select the highest-priority concept for the next study item.
 
     Priority order:
+      0. Retry queue — same (kind, ask) as a recently missed problem.
       1. Overdue review cards — ranked by elapsed / stability (most forgotten first)
          weighted by exam_weight_tier.
       2. New/frontier concepts — ranked by exam_weight_tier.
 
     Returns None when everything is due in the future.
     """
+    # Error-correction: replay the missed (kind, ask) before FSRS scheduling.
+    entry = retry.dequeue()
+    if entry is not None:
+        concept = _find_concept(entry["concept_id"])
+        if concept is not None and concept.generator is not None:
+            return _pin_ask(concept, entry["ask"])
+        # If concept missing or has no generator, fall through to normal scheduling.
+
     concepts = dao.get_all_concepts()
     available = mastery.unlocked_concepts(concepts)
     if not available:
@@ -50,3 +60,18 @@ def _urgency(cs: CardState, now: datetime) -> float:
     elapsed = (now - cs.due).total_seconds() / 86400 if cs.due else 0.0
     r = retrievability(elapsed + (cs.stability or 1.0), cs.stability)
     return max(0.0, 1.0 - r)
+
+
+def _find_concept(concept_id: str) -> Concept | None:
+    for c in dao.get_all_concepts():
+        if c.id == concept_id:
+            return c
+    return None
+
+
+def _pin_ask(concept: Concept, ask: str) -> Concept:
+    """Return a shallow copy of concept with generator ask list pinned to [ask]."""
+    gen = copy.deepcopy(concept.generator)
+    gen["params"]["ask"] = [ask]
+    from dataclasses import replace
+    return replace(concept, generator=gen)

@@ -9,7 +9,7 @@ from engine.db import dao
 from engine.db.connection import get_connection
 from engine.feedback.compose import compose_feedback
 from engine.generation.base import generate, pick_ask
-from engine.scheduler import policy, store
+from engine.scheduler import policy, retry, store
 
 app = FastAPI(title="Exam Prep Engine", version="0.1.0")
 
@@ -176,6 +176,8 @@ def post_answer(body: AnswerIn) -> AnswerOut:
         )
         note = fb["note"]
         steps = fb["solution_steps"]
+        if is_correct is False:
+            retry.enqueue(concept_id, kind, ask)
 
     return AnswerOut(
         is_correct=is_correct,

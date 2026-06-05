@@ -93,7 +93,7 @@ student's specific error. Zero external dependencies.
       both generators at once.
 - [x] **P4.6** `/answer` returns `{is_correct, correct_answer, note?, solution_steps,
       next_review_at}`. Forced solution on wrong; collapsible on correct.
-- [ ] **P4.7** Error-correction loop: on a wrong answer, have `scheduler/policy.py`
+- [x] **P4.7** Error-correction loop: on a wrong answer, have `scheduler/policy.py`
       surface a fresh problem of the same `(kind, ask)` within the next 1–3 items.
 
 **Exit:** wrong answers instantly produce a correct worked solution + a specific
