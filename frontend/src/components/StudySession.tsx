@@ -97,6 +97,7 @@ export default function StudySession() {
   const [error, setError] = useState<string | null>(null)
   const [theoryMd, setTheoryMd] = useState<string | null>(null)
   const [coldSelected, setColdSelected] = useState<string | null>(null)
+  const [coldFeedback, setColdFeedback] = useState<AnswerOut | null>(null)
   const [elapsedS, setElapsedS] = useState(0)
   const shownAt = useRef<number>(Date.now())
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -113,6 +114,7 @@ export default function StudySession() {
     setSelected(null)
     setFeedback(null)
     setTheoryMd(null)
+    setColdFeedback(null)
     try {
       const next = await api.getNext(sid)
       if (next.item_id === null) {
@@ -173,6 +175,20 @@ export default function StudySession() {
     }
   }, [problem, selected, sessionId])
 
+  const handleColdSubmit = useCallback(async () => {
+    if (!problem?.item_id || sessionId === null) return
+    const elapsed = Date.now() - shownAt.current
+    if (coldSelected !== null) {
+      try {
+        const result = await api.postAnswer(problem.item_id, coldSelected, elapsed)
+        setColdFeedback(result)
+      } catch {
+        // non-fatal: still show theory even if POST fails
+      }
+    }
+    setPhase('intro')
+  }, [problem, coldSelected, sessionId])
+
   const handleNext = useCallback(() => {
     if (sessionId !== null) loadNext(sessionId)
   }, [sessionId, loadNext])
@@ -208,7 +224,7 @@ export default function StudySession() {
           setColdSelected(problem.choices[idx])
           return
         }
-        if (e.key === 'Enter') { setColdSelected(null); setPhase('intro'); return }
+        if (e.key === 'Enter') { void handleColdSubmit(); return }
       }
       if (phase === 'question' && problem?.choices) {
         const idx = ['a', 'b', 'c', 'd'].indexOf(e.key.toLowerCase())
@@ -226,7 +242,7 @@ export default function StudySession() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [phase, problem, selected, sessionId, handleSubmit, handleNext, loadNext])
+  }, [phase, problem, selected, sessionId, handleSubmit, handleNext, handleColdSubmit, loadNext])
 
   if (phase === 'error') {
     return (
@@ -271,7 +287,7 @@ export default function StudySession() {
         )}
         <button
           className="btn-primary ss-intro-btn"
-          onClick={() => { setColdSelected(null); setPhase('intro') }}
+          onClick={() => { void handleColdSubmit() }}
         >
           {coldSelected ? 'Submit & see theory' : 'Skip to theory'} →{' '}
           <span className="ss-kbd-hint">Enter</span>
@@ -281,15 +297,28 @@ export default function StudySession() {
   }
 
   if (phase === 'intro') {
+    const gotItRight = coldFeedback?.is_correct === true
     return (
       <div className="ss-wrap">
         <div className="ss-intro-banner">
           <div className="ss-intro-label">New concept</div>
           <h2 className="ss-intro-title">{problem?.concept_name}</h2>
-          <p className="ss-intro-sub">Read through the material below, then start practicing.</p>
+          {coldFeedback
+            ? <p className={`ss-intro-sub ${gotItRight ? 'ss-intro-correct' : 'ss-intro-wrong'}`}>
+                {gotItRight
+                  ? `✓ Correct on first try — answer: ${coldFeedback.correct_answer}`
+                  : `✗ Wrong — correct answer: ${coldFeedback.correct_answer}`}
+              </p>
+            : <p className="ss-intro-sub">Read through the material below, then start practicing.</p>
+          }
         </div>
         {theoryMd
-          ? <div className="ss-intro-theory" dangerouslySetInnerHTML={{ __html: renderTheory(theoryMd) }} />
+          ? <details className="ss-intro-theory-details" open={!gotItRight}>
+              <summary className="ss-intro-theory-summary">
+                {gotItRight ? '📖 Theory (you got it — optional review)' : '📖 Theory — review before practicing'}
+              </summary>
+              <div dangerouslySetInnerHTML={{ __html: renderTheory(theoryMd) }} />
+            </details>
           : <div className="ss-loading">Loading theory…</div>
         }
         <button
