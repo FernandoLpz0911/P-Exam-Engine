@@ -3,6 +3,7 @@ from __future__ import annotations
 import copy
 from datetime import datetime, timezone
 
+from engine.config import PREREQUISITE_WARMTH_DAYS
 from engine.db import dao
 from engine.db.dao import Concept
 from engine.scheduler import mastery, retry, store
@@ -53,7 +54,13 @@ def next_concept(
             overdue.append((score, concept))
 
     if overdue:
-        return max(overdue, key=lambda x: x[0])[1]
+        # Boost concepts whose prerequisites are still warm in memory;
+        # penalise those whose dependency chain has gone cold.
+        scored = [
+            (score * _warmth_multiplier(concept, now), concept)
+            for score, concept in overdue
+        ]
+        return max(scored, key=lambda x: x[0])[1]
     if frontier:
         return max(frontier, key=lambda x: x[0])[1]
     return None
@@ -66,6 +73,29 @@ def _urgency(cs: CardState, now: datetime) -> float:
     elapsed = (now - cs.due).total_seconds() / 86400 if cs.due else 0.0
     r = retrievability(elapsed + (cs.stability or 1.0), cs.stability)
     return max(0.0, 1.0 - r)
+
+
+def _prereqs_warm(concept: Concept, now: datetime) -> bool:
+    """True when all prerequisites were reviewed within PREREQUISITE_WARMTH_DAYS."""
+    for prereq_id in concept.prerequisites:
+        cs = store.get_or_create(prereq_id)
+        if cs.last_review is None:
+            return False
+        lr = cs.last_review
+        if lr.tzinfo is None:
+            lr = lr.replace(tzinfo=timezone.utc)
+        ref = now if now.tzinfo else now.replace(tzinfo=timezone.utc)
+        days_since = (ref - lr).total_seconds() / 86400
+        if days_since > PREREQUISITE_WARMTH_DAYS:
+            return False
+    return True
+
+
+def _warmth_multiplier(concept: Concept, now: datetime) -> float:
+    """1.2 if all prerequisites are warm, 0.8 if any have gone cold."""
+    if not concept.prerequisites:
+        return 1.0
+    return 1.2 if _prereqs_warm(concept, now) else 0.8
 
 
 def _find_concept(concept_id: str) -> Concept | None:

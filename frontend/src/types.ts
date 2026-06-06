@@ -5,6 +5,7 @@ export interface NextOut {
   statement: string | null
   choices: string[] | null
   message: string | null
+  is_new_concept: boolean | null
 }
 
 export interface AnswerOut {
@@ -95,6 +96,14 @@ export interface ConceptDetail {
   summary: string | null
   prerequisites: string[]
   theory_md: string | null
+}
+
+export interface TimingEntry {
+  concept_id: string
+  concept_name: string
+  avg_s: number
+  n_answered: number
+  pct_over_target: number
 }
 
 export interface TrainOut {

@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 from fsrs import Card as FsrsCard
 from fsrs import Rating, Scheduler, State
 
-from engine.config import TARGET_RETENTION
+from engine.config import EARLY_REINFORCEMENT_REPS, TARGET_RETENTION
 from engine.db.connection import get_connection
 
 _scheduler = Scheduler(desired_retention=TARGET_RETENTION)
@@ -50,13 +50,26 @@ def apply_rating(card_state: CardState, rating: int) -> CardState:
     fsrs_card = _to_fsrs_card(card_state)
     updated, _ = _scheduler.review_card(fsrs_card, Rating(rating))
     was_lapse = card_state.state == "review" and Rating(rating) == Rating.Again
+    new_reps = card_state.reps + 1
+
+    due = updated.due
+    # Early reinforcement: keep new concepts on a daily schedule for the first
+    # EARLY_REINFORCEMENT_REPS reviews. FSRS schedules "Easy" immediately to
+    # 8+ days, which is too sparse for procedural math skill formation.
+    if new_reps < EARLY_REINFORCEMENT_REPS and due is not None:
+        cap = datetime.now(timezone.utc) + timedelta(days=1)
+        if due.tzinfo is None:
+            cap = datetime.now() + timedelta(days=1)
+        if due > cap:
+            due = cap
+
     return CardState(
         concept_id=card_state.concept_id,
         stability=updated.stability,
         difficulty=updated.difficulty,
         last_review=updated.last_review,
-        due=updated.due,
-        reps=card_state.reps + 1,
+        due=due,
+        reps=new_reps,
         lapses=card_state.lapses + (1 if was_lapse else 0),
         step=updated.step,
         state=updated.state.name.lower(),

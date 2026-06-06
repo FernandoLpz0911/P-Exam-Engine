@@ -8,18 +8,24 @@ import secrets
 from contextlib import asynccontextmanager
 
 import numpy as np
-
 import torch
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from engine.analytics import charts, readiness as readiness_mod
-from engine.config import DKT_MIN_AUC, DKT_MIN_INTERACTIONS
+from engine.analytics import charts
+from engine.analytics import readiness as readiness_mod
+from engine.config import (
+    DIFFICULTY_TIER2_REPS,
+    DIFFICULTY_TIER3_REPS,
+    DKT_MIN_AUC,
+    DKT_MIN_INTERACTIONS,
+)
 from engine.db import dao
 from engine.db.connection import get_connection, init_db
 from engine.feedback.compose import compose_feedback
 from engine.generation.base import generate, pick_ask
+from engine.generation.difficulty import filter_asks, max_tier_for_reps
 from engine.scheduler import policy, retry, store
 from engine.tracing import infer as dkt_infer
 from engine.tracing.train import train as dkt_train
@@ -55,6 +61,7 @@ class NextOut(BaseModel):
     statement: str | None
     choices: list[str] | None
     message: str | None
+    is_new_concept: bool = False
 
 
 class AnswerIn(BaseModel):
@@ -157,9 +164,18 @@ def get_next(session_id: int) -> NextOut:
             message="No concepts due. Check back later.",
         )
 
+    card_st = store.get_or_create(concept.id)
+    is_new_concept = card_st.reps == 0
+
     if concept.generator is not None:
         gen_spec = concept.generator
-        ask, _ = pick_ask(gen_spec["params"]["ask"])
+        max_tier = max_tier_for_reps(
+            card_st.reps, DIFFICULTY_TIER2_REPS, DIFFICULTY_TIER3_REPS
+        )
+        eligible = filter_asks(
+            gen_spec["kind"], gen_spec["params"]["ask"], max_tier
+        )
+        ask, _ = pick_ask(eligible)
         problem_seed = secrets.randbelow(2**31)
         problem = generate(
             gen_spec["kind"], ask, gen_spec["params"], problem_seed
@@ -183,6 +199,7 @@ def get_next(session_id: int) -> NextOut:
             statement=problem.statement,
             choices=problem.choices,
             message=None,
+            is_new_concept=is_new_concept,
         )
 
     # Null-generator concept — placeholder
@@ -197,6 +214,7 @@ def get_next(session_id: int) -> NextOut:
         ),
         choices=None,
         message=None,
+        is_new_concept=is_new_concept,
     )
 
 
@@ -412,6 +430,38 @@ def get_journal() -> dict:
     }
 
 
+@app.get("/analytics/timing")
+def get_timing() -> list[dict]:
+    """Per-concept average response time, sorted slowest first."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT concept_id,
+                   COUNT(*) AS n,
+                   AVG(elapsed_ms) AS avg_ms,
+                   SUM(CASE WHEN elapsed_ms > 360000 THEN 1 ELSE 0 END) AS n_over
+            FROM interaction
+            WHERE elapsed_ms IS NOT NULL AND elapsed_ms > 0
+              AND user_answer IS NOT NULL
+            GROUP BY concept_id
+            ORDER BY avg_ms DESC
+            """
+        ).fetchall()
+    concepts = {c.id: c.name for c in dao.get_all_concepts()}
+    return [
+        {
+            "concept_id": r["concept_id"],
+            "concept_name": concepts.get(r["concept_id"], r["concept_id"]),
+            "avg_s": round(r["avg_ms"] / 1000, 1),
+            "n_answered": r["n"],
+            "pct_over_target": (
+                round(r["n_over"] / r["n"] * 100, 1) if r["n"] > 0 else 0.0
+            ),
+        }
+        for r in rows
+    ]
+
+
 class MockExamAnswerIn(BaseModel):
     item_id: int
     user_answer: str = ""
@@ -571,6 +621,7 @@ def post_ablation(
 def post_ablation_chart() -> object:
     """Run ablation and return comparison PNG directly."""
     from fastapi.responses import Response
+
     from engine.analytics.ablation import run_ablation
     result = run_ablation()
     png = charts.ablation_comparison(

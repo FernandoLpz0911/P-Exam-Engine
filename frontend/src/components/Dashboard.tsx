@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
-import type { CardState, DKTStatus, JournalStats, ReadinessOut, TrainOut } from '../types'
+import type { CardState, DKTStatus, JournalStats, ReadinessOut, TimingEntry, TrainOut } from '../types'
 import './Dashboard.css'
 
 function stateTag(state: string) {
@@ -61,6 +61,7 @@ export default function Dashboard() {
   const [dkt, setDkt] = useState<DKTStatus | null>(null)
   const [readiness, setReadiness] = useState<ReadinessOut | null>(null)
   const [journal, setJournal] = useState<JournalStats | null>(null)
+  const [timing, setTiming] = useState<TimingEntry[]>([])
   const [training, setTraining] = useState(false)
   const [trainResult, setTrainResult] = useState<TrainOut | null>(null)
   const [loading, setLoading] = useState(true)
@@ -73,16 +74,18 @@ export default function Dashboard() {
   const refresh = async () => {
     setLoading(true)
     try {
-      const [{ states: s }, d, r, j] = await Promise.all([
+      const [{ states: s }, d, r, j, t] = await Promise.all([
         api.getState(),
         api.getDKTStatus(),
         api.getReadiness(false),
         api.getJournal(),
+        api.getTiming(),
       ])
       setStates(s)
       setDkt(d)
       setReadiness(r)
       setJournal(j.stats)
+      setTiming(t)
     } finally {
       setLoading(false)
     }
@@ -267,6 +270,54 @@ export default function Dashboard() {
           </div>
         )}
       </section>
+
+      {/* Timing Analytics */}
+      {timing.length > 0 && (
+        <section className="db-section">
+          <h2 className="db-heading">Speed per Concept <span className="db-heading-sub">target: under 6 min</span></h2>
+          <div className="db-table-wrap">
+            <table className="db-table">
+              <thead>
+                <tr>
+                  <th>Concept</th>
+                  <th>Avg time</th>
+                  <th>Answered</th>
+                  <th>% over target</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {timing.map((t) => {
+                  const cls = t.avg_s > 360 ? 'timing-danger'
+                    : t.avg_s > 180 ? 'timing-warning'
+                    : 'timing-ok'
+                  const mins = Math.floor(t.avg_s / 60)
+                  const secs = String(Math.round(t.avg_s % 60)).padStart(2, '0')
+                  return (
+                    <tr key={t.concept_id}>
+                      <td className="db-concept-name">{t.concept_name}</td>
+                      <td className={`mono ${cls}`}>{mins}:{secs}</td>
+                      <td className="mono">{t.n_answered}</td>
+                      <td className={`mono ${t.pct_over_target > 0 ? cls : ''}`}>
+                        {t.pct_over_target > 0 ? `${t.pct_over_target}%` : '—'}
+                      </td>
+                      <td>
+                        <div className="db-timing-bar-wrap">
+                          <div
+                            className={`db-timing-bar ${cls}`}
+                            style={{ width: `${Math.min(100, (t.avg_s / 360) * 100)}%` }}
+                          />
+                          <div className="db-timing-target" />
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       {/* Concept States */}
       <section className="db-section">

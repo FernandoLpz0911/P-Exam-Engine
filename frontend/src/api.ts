@@ -1,5 +1,5 @@
 /** HTTP client for the FastAPI engine. All calls route through /api (Vite proxy). */
-import type { AnswerOut, CardState, ConceptDetail, DKTStatus, JournalStats, MockExamResult, NextOut, ReadinessOut, SampleExamIn, TrainOut } from './types'
+import type { AnswerOut, CardState, ConceptDetail, DKTStatus, JournalStats, MockExamResult, NextOut, ReadinessOut, SampleExamIn, TimingEntry, TrainOut } from './types'
 
 const BASE = '/api'
 
@@ -70,6 +70,9 @@ export const api = {
       answers,
       elapsed_s: elapsedS,
     }),
+
+  getTiming: () =>
+    get<TimingEntry[]>('/analytics/timing'),
 
   chartUrl: (kind: 'timeline' | 'category' | 'predicted-vs-actual') =>
     `${BASE}/readiness/chart/${kind}`,

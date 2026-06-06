@@ -10,6 +10,26 @@
   gap: 10px;
 }
 
+/* Live timer in question phase */
+.ss-timer {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--green);
+  letter-spacing: 0.05em;
+}
+.ss-timer.warning { color: var(--yellow); }
+.ss-timer.danger  { color: var(--red); font-weight: 700; }
+
+/* Time-taken line in feedback */
+.ss-time-taken {
+  font-size: 12px;
+  font-family: var(--mono);
+  color: var(--muted);
+}
+.ss-time-taken.warning { color: var(--yellow); }
+.ss-time-taken.danger  { color: var(--red); }
+
 .ss-concept {
   font-size: 12px;
   font-weight: 600;
@@ -210,3 +230,76 @@
 }
 .ss-error strong { color: var(--red); }
 .ss-error .ss-hint { color: var(--muted); font-size: 13px; }
+
+/* Cold attempt screen (pre-theory struggle) */
+.ss-cold-banner {
+  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+  border: 1px solid #4a3f6b;
+  border-radius: var(--radius);
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ss-cold-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #9d8ec4;
+}
+.ss-cold-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text);
+  margin: 0;
+}
+.ss-cold-sub {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 4px 0 0;
+}
+
+/* Concept introduction screen */
+.ss-intro-banner {
+  background: linear-gradient(135deg, #0d1f2d 0%, #0a2540 100%);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 24px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ss-intro-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+}
+.ss-intro-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text);
+  margin: 0;
+}
+.ss-intro-sub {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 4px 0 0;
+}
+.ss-intro-theory {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px 28px;
+  line-height: 1.7;
+}
+.ss-intro-btn {
+  align-self: flex-start;
+  padding: 12px 32px;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}

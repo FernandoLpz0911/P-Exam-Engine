@@ -86,7 +86,7 @@ function inlineMd(text: string): string {
   return out
 }
 
-type Phase = 'loading' | 'question' | 'answered' | 'done' | 'error'
+type Phase = 'loading' | 'cold_attempt' | 'intro' | 'question' | 'answered' | 'done' | 'error'
 
 export default function StudySession() {
   const [sessionId, setSessionId] = useState<number | null>(null)
@@ -96,7 +96,10 @@ export default function StudySession() {
   const [feedback, setFeedback] = useState<AnswerOut | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [theoryMd, setTheoryMd] = useState<string | null>(null)
+  const [coldSelected, setColdSelected] = useState<string | null>(null)
+  const [elapsedS, setElapsedS] = useState(0)
   const shownAt = useRef<number>(Date.now())
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const sessionClosedRef = useRef(false)
 
   const doCloseSession = useCallback((sid: number) => {
@@ -118,12 +121,20 @@ export default function StudySession() {
       } else {
         setProblem(next)
         shownAt.current = Date.now()
-        setPhase('question')
-        // fetch theory in background — don't block problem display
-        if (next.concept_id) {
+        if (next.is_new_concept && next.concept_id) {
+          // Fetch theory non-blocking — cold_attempt shows the problem first
           api.getConcept(next.concept_id)
-            .then(c => setTheoryMd(c.theory_md))
-            .catch(() => { /* theory is optional */ })
+            .then(c => setTheoryMd(c.theory_md ?? null))
+            .catch(() => {})
+          setColdSelected(null)
+          setPhase('cold_attempt')
+        } else {
+          setPhase('question')
+          if (next.concept_id) {
+            api.getConcept(next.concept_id)
+              .then(c => setTheoryMd(c.theory_md))
+              .catch(() => {})
+          }
         }
       }
     } catch (e) {
@@ -176,9 +187,29 @@ export default function StudySession() {
     return () => { if (sessionId !== null) doCloseSession(sessionId) }
   }, [sessionId, doCloseSession])
 
+  // Timer: start counting when question becomes active, reset shownAt for accurate elapsed_ms
+  useEffect(() => {
+    if (phase === 'question') {
+      shownAt.current = Date.now()
+      setElapsedS(0)
+      timerRef.current = setInterval(() => setElapsedS(s => s + 1), 1000)
+    } else {
+      if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null }
+    }
+    return () => { if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null } }
+  }, [phase])
+
   // Keyboard shortcuts: A/B/C/D to pick a choice, Enter to submit or advance
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (phase === 'cold_attempt' && problem?.choices) {
+        const idx = ['a', 'b', 'c', 'd'].indexOf(e.key.toLowerCase())
+        if (idx !== -1 && idx < problem.choices.length) {
+          setColdSelected(problem.choices[idx])
+          return
+        }
+        if (e.key === 'Enter') { setColdSelected(null); setPhase('intro'); return }
+      }
       if (phase === 'question' && problem?.choices) {
         const idx = ['a', 'b', 'c', 'd'].indexOf(e.key.toLowerCase())
         if (idx !== -1 && idx < problem.choices.length) {
@@ -191,10 +222,11 @@ export default function StudySession() {
         }
       }
       if (phase === 'answered' && e.key === 'Enter') handleNext()
+      if (phase === 'intro' && e.key === 'Enter' && sessionId !== null) void loadNext(sessionId)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [phase, problem, selected, handleSubmit, handleNext])
+  }, [phase, problem, selected, sessionId, handleSubmit, handleNext, loadNext])
 
   if (phase === 'error') {
     return (
@@ -210,6 +242,64 @@ export default function StudySession() {
 
   if (phase === 'loading') {
     return <div className="ss-loading">Loading…</div>
+  }
+
+  if (phase === 'cold_attempt') {
+    return (
+      <div className="ss-wrap">
+        <div className="ss-cold-banner">
+          <div className="ss-cold-label">Cold attempt — new concept</div>
+          <h2 className="ss-cold-title">{problem?.concept_name}</h2>
+          <p className="ss-cold-sub">Try the problem before seeing the theory. Doesn't count yet.</p>
+        </div>
+        <div
+          className="ss-statement"
+          dangerouslySetInnerHTML={{ __html: renderMath(problem?.statement ?? '') }}
+        />
+        {problem?.choices && (
+          <div className="ss-choices">
+            {problem.choices.map(c => (
+              <button
+                key={c}
+                className={coldSelected === c ? 'btn-choice selected' : 'btn-choice'}
+                onClick={() => setColdSelected(c)}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+        )}
+        <button
+          className="btn-primary ss-intro-btn"
+          onClick={() => { setColdSelected(null); setPhase('intro') }}
+        >
+          {coldSelected ? 'Submit & see theory' : 'Skip to theory'} →{' '}
+          <span className="ss-kbd-hint">Enter</span>
+        </button>
+      </div>
+    )
+  }
+
+  if (phase === 'intro') {
+    return (
+      <div className="ss-wrap">
+        <div className="ss-intro-banner">
+          <div className="ss-intro-label">New concept</div>
+          <h2 className="ss-intro-title">{problem?.concept_name}</h2>
+          <p className="ss-intro-sub">Read through the material below, then start practicing.</p>
+        </div>
+        {theoryMd
+          ? <div className="ss-intro-theory" dangerouslySetInnerHTML={{ __html: renderTheory(theoryMd) }} />
+          : <div className="ss-loading">Loading theory…</div>
+        }
+        <button
+          className="btn-primary ss-intro-btn"
+          onClick={() => { if (sessionId !== null) void loadNext(sessionId) }}
+        >
+          Start practicing → <span className="ss-kbd-hint">Enter</span>
+        </button>
+      </div>
+    )
   }
 
   if (phase === 'done') {
@@ -233,10 +323,19 @@ export default function StudySession() {
     return 'btn-choice'
   }
 
+  const timerStr = `${Math.floor(elapsedS / 60)}:${String(elapsedS % 60).padStart(2, '0')}`
+  const timerCls = elapsedS > 360 ? 'ss-timer danger' : elapsedS > 180 ? 'ss-timer warning' : 'ss-timer'
+  const timeTakenS = Math.floor((Date.now() - shownAt.current) / 1000)
+  const timeTakenStr = `${Math.floor(timeTakenS / 60)}:${String(timeTakenS % 60).padStart(2, '0')}`
+  const timeTakenCls = timeTakenS > 360 ? 'ss-time-taken danger' : timeTakenS > 180 ? 'ss-time-taken warning' : 'ss-time-taken'
+
   return (
     <div className="ss-wrap">
       <div className="ss-meta">
         <span className="ss-concept">{problem.concept_name}</span>
+        {phase === 'question' && (
+          <span className={timerCls}>{timerStr}</span>
+        )}
       </div>
 
       {/* Theory accordion — open first time, collapsed on repeat visits */}
@@ -301,6 +400,9 @@ export default function StudySession() {
             {feedback.is_correct === true && '✓ Correct'}
             {feedback.is_correct === false && `✗ Wrong — answer: ${correct}`}
             {feedback.is_correct === null && `Reviewed — answer: ${correct}`}
+          </div>
+          <div className={timeTakenCls}>
+            ⏱ {timeTakenStr}{timeTakenS > 360 ? ' — over 6 min exam target' : timeTakenS > 180 ? ' — approaching limit' : ''}
           </div>
 
           {feedback.note && (

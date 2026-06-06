@@ -268,3 +268,39 @@
   outline: none;
   border-color: var(--accent);
 }
+
+/* Timing analytics */
+.db-heading-sub {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+  margin-left: 8px;
+}
+.timing-ok     { color: var(--green); }
+.timing-warning { color: var(--yellow); }
+.timing-danger  { color: var(--red); font-weight: 700; }
+
+.db-timing-bar-wrap {
+  position: relative;
+  height: 6px;
+  background: var(--surface2);
+  border-radius: 3px;
+  width: 120px;
+  overflow: hidden;
+}
+.db-timing-bar {
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  border-radius: 3px;
+  background: var(--green);
+  transition: width 0.3s;
+}
+.db-timing-bar.timing-warning { background: var(--yellow); }
+.db-timing-bar.timing-danger  { background: var(--red); }
+.db-timing-target {
+  position: absolute;
+  right: 0; top: 0; bottom: 0;
+  width: 2px;
+  background: var(--muted);
+  opacity: 0.4;
+}
