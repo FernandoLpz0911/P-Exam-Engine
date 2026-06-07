@@ -15,7 +15,16 @@ def is_mastered(concept_id: str) -> bool:
     )
 
 
+def is_introduced(concept_id: str) -> bool:
+    """A concept is introduced once it has been seen at least once."""
+    return store.get_or_create(concept_id).reps >= 1
+
+
 def unlocked_concepts(concepts: list[Concept]) -> list[Concept]:
-    """Return concepts whose prerequisites are all mastered (or have no prerequisites)."""
-    mastery: dict[str, bool] = {c.id: is_mastered(c.id) for c in concepts}
-    return [c for c in concepts if all(mastery.get(p, False) for p in c.prerequisites)]
+    """Return concepts whose prerequisites have been introduced at least once.
+
+    Full mastery is not required to unlock dependents — one review is enough.
+    The scheduler's warmth multiplier handles prioritisation of warm prereqs.
+    """
+    introduced: dict[str, bool] = {c.id: is_introduced(c.id) for c in concepts}
+    return [c for c in concepts if all(introduced.get(p, False) for p in c.prerequisites)]

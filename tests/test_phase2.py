@@ -123,21 +123,21 @@ class TestMastery:
         assert "gp.axioms" not in available_ids
         assert "uv.binomial" not in available_ids
 
-    def test_concept_unlocks_after_prereqs_mastered(self, seeded_db, monkeypatch):
+    def test_concept_unlocks_after_prereqs_introduced(self, seeded_db):
         from engine.scheduler import mastery
-        # Simulate set_theory mastered by patching MASTERY_STABILITY_DAYS to a tiny value
-        monkeypatch.setattr("engine.scheduler.mastery.MASTERY_STABILITY_DAYS", 0.0)
-        monkeypatch.setattr("engine.scheduler.mastery.MASTERY_MIN_REPS", 0)
 
-        # Give gp.set_theory a 'review' state
+        # gp.axioms requires gp.set_theory — locked until set_theory has reps >= 1
+        concepts = dao.get_all_concepts()
+        before = {c.id for c in mastery.unlocked_concepts(concepts)}
+        assert "gp.axioms" not in before
+
+        # Introduce gp.set_theory (reps = 1)
         cs = store.get_or_create("gp.set_theory")
-        cs.state = "review"
+        cs.reps = 1
         store.save(cs)
 
-        concepts = dao.get_all_concepts()
-        available = mastery.unlocked_concepts(concepts)
-        available_ids = {c.id for c in available}
-        assert "gp.axioms" in available_ids
+        after = {c.id for c in mastery.unlocked_concepts(concepts)}
+        assert "gp.axioms" in after
 
 
 class TestPolicy:
@@ -163,8 +163,8 @@ class TestPolicy:
 
     def test_prefers_higher_exam_weight(self, seeded_db, monkeypatch):
         from engine.scheduler import mastery, policy
-        # Unlock everything by patching mastery to always return True
-        monkeypatch.setattr(mastery, "is_mastered", lambda cid: True)
+        # Unlock everything by patching is_introduced to always return True
+        monkeypatch.setattr(mastery, "is_introduced", lambda cid: True)
         concept = policy.next_concept()
         assert concept is not None
         assert concept.exam_weight_tier == 3
