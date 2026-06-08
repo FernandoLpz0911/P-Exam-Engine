@@ -24,6 +24,7 @@ from engine.config import (
 from engine.db import dao
 from engine.db.connection import get_connection, init_db
 from engine.feedback.compose import compose_feedback
+from engine.feedback.solve import solve as _solve
 from engine.generation.base import generate, pick_ask
 from engine.generation.difficulty import filter_asks, max_tier_for_reps
 from engine.scheduler import policy, retry, store
@@ -273,6 +274,24 @@ def post_answer(body: AnswerIn) -> AnswerOut:
         solution_steps=steps,
         next_review_at=updated.due.isoformat() if updated.due else "",
     )
+
+
+class HintOut(BaseModel):
+    hint_steps: list[str]
+    total: int
+
+
+@app.get("/hint/{item_id}", response_model=HintOut)
+def get_hint(item_id: int) -> HintOut:
+    """Return all solution steps except the final answer — for in-question scaffolding."""
+    details = dao.get_interaction_details(item_id)
+    if not details or ":" not in details["problem_kind"]:
+        raise HTTPException(status_code=404, detail="No hint available for this item")
+    kind, ask = details["problem_kind"].split(":", 1)
+    solved = _solve(kind, ask, details["params"])
+    # Never reveal last step — it contains the final numerical answer
+    hint_steps = solved.steps[:-1] if len(solved.steps) > 1 else []
+    return HintOut(hint_steps=hint_steps, total=len(hint_steps))
 
 
 class TrainOut(BaseModel):

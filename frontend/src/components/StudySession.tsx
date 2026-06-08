@@ -99,6 +99,8 @@ export default function StudySession() {
   const [coldSelected, setColdSelected] = useState<string | null>(null)
   const [coldFeedback, setColdFeedback] = useState<AnswerOut | null>(null)
   const [elapsedS, setElapsedS] = useState(0)
+  const [hintSteps, setHintSteps] = useState<string[]>([])
+  const [hintsShown, setHintsShown] = useState(0)
   const shownAt = useRef<number>(Date.now())
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const sessionClosedRef = useRef(false)
@@ -115,6 +117,8 @@ export default function StudySession() {
     setFeedback(null)
     setTheoryMd(null)
     setColdFeedback(null)
+    setHintSteps([])
+    setHintsShown(0)
     try {
       const next = await api.getNext(sid)
       if (next.item_id === null) {
@@ -188,6 +192,19 @@ export default function StudySession() {
     }
     setPhase('intro')
   }, [problem, coldSelected, sessionId])
+
+  const handleHint = useCallback(async () => {
+    if (!problem?.item_id) return
+    if (hintSteps.length === 0) {
+      try {
+        const result = await api.getHint(problem.item_id)
+        setHintSteps(result.hint_steps)
+        setHintsShown(1)
+      } catch { /* no hint available */ }
+    } else {
+      setHintsShown(n => Math.min(n + 1, hintSteps.length))
+    }
+  }, [problem, hintSteps])
 
   const handleNext = useCallback(() => {
     if (sessionId !== null) loadNext(sessionId)
@@ -410,8 +427,26 @@ export default function StudySession() {
         <p className="ss-hint">No choices — review concept, then continue.</p>
       )}
 
+      {phase === 'question' && hintSteps.length > 0 && hintsShown > 0 && (
+        <div className="ss-hints">
+          <div className="ss-hint-label">Hint ({hintsShown}/{hintSteps.length})</div>
+          <ol className="ss-hint-steps">
+            {hintSteps.slice(0, hintsShown).map((step, i) => (
+              <li key={i} dangerouslySetInnerHTML={{ __html: renderMath(step) }} />
+            ))}
+          </ol>
+        </div>
+      )}
+
       {phase === 'question' && problem.choices && (
         <div className="ss-submit-row">
+          <button
+            className="btn-ghost ss-hint-btn"
+            onClick={() => { void handleHint() }}
+            disabled={hintSteps.length > 0 && hintsShown >= hintSteps.length}
+          >
+            {hintSteps.length === 0 ? 'Hint' : hintsShown >= hintSteps.length ? 'No more hints' : `Hint (${hintsShown}/${hintSteps.length})`}
+          </button>
           <button
             className="btn-primary ss-submit"
             onClick={handleSubmit}
@@ -441,7 +476,7 @@ export default function StudySession() {
           )}
 
           {feedback.solution_steps.length > 0 && (
-            <details className="ss-solution">
+            <details className="ss-solution" open={feedback.is_correct === false}>
               <summary>Worked solution ({feedback.solution_steps.length} steps)</summary>
               <ol className="ss-steps">
                 {feedback.solution_steps.map((step, i) => (

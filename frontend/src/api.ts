@@ -74,6 +74,9 @@ export const api = {
   getTiming: () =>
     get<TimingEntry[]>('/analytics/timing'),
 
+  getHint: (itemId: number) =>
+    get<{ hint_steps: string[]; total: number }>(`/hint/${itemId}`),
+
   chartUrl: (kind: 'timeline' | 'category' | 'predicted-vs-actual') =>
     `${BASE}/readiness/chart/${kind}`,
 }
