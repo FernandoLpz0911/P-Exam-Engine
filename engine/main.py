@@ -294,6 +294,23 @@ def get_hint(item_id: int) -> HintOut:
     return HintOut(hint_steps=hint_steps, total=len(hint_steps))
 
 
+class SolutionOut(BaseModel):
+    steps: list[str]
+    correct_answer: str | None
+
+
+@app.get("/solution/{item_id}", response_model=SolutionOut)
+def get_solution(item_id: int) -> SolutionOut:
+    """Return the full worked solution for an item without grading — for cold-attempt review."""
+    details = dao.get_interaction_details(item_id)
+    if not details or ":" not in details["problem_kind"]:
+        raise HTTPException(status_code=404, detail="No solution available for this item")
+    kind, ask = details["problem_kind"].split(":", 1)
+    solved = _solve(kind, ask, details["params"])
+    correct_answer = dao.get_interaction_correct_answer(item_id)
+    return SolutionOut(steps=solved.steps, correct_answer=correct_answer)
+
+
 class TrainOut(BaseModel):
     val_auc: float | None
     best_epoch: int | None

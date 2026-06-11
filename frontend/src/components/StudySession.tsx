@@ -99,6 +99,8 @@ export default function StudySession() {
   const [coldSelected, setColdSelected] = useState<string | null>(null)
   const [coldFeedback, setColdFeedback] = useState<AnswerOut | null>(null)
   const [elapsedS, setElapsedS] = useState(0)
+  const [coldSolutionSteps, setColdSolutionSteps] = useState<string[]>([])
+  const [coldCorrectAnswer, setColdCorrectAnswer] = useState<string | null>(null)
   const [hintSteps, setHintSteps] = useState<string[]>([])
   const [hintsShown, setHintsShown] = useState(0)
   const shownAt = useRef<number>(Date.now())
@@ -117,6 +119,8 @@ export default function StudySession() {
     setFeedback(null)
     setTheoryMd(null)
     setColdFeedback(null)
+    setColdSolutionSteps([])
+    setColdCorrectAnswer(null)
     setHintSteps([])
     setHintsShown(0)
     try {
@@ -186,9 +190,18 @@ export default function StudySession() {
       try {
         const result = await api.postAnswer(problem.item_id, coldSelected, elapsed)
         setColdFeedback(result)
+        setColdSolutionSteps(result.solution_steps)
+        setColdCorrectAnswer(result.correct_answer)
       } catch {
         // non-fatal: still show theory even if POST fails
       }
+    } else {
+      // skipped — fetch full solution without grading
+      try {
+        const sol = await api.getSolution(problem.item_id)
+        setColdSolutionSteps(sol.steps)
+        setColdCorrectAnswer(sol.correct_answer)
+      } catch { /* no solution available */ }
     }
     setPhase('intro')
   }, [problem, coldSelected, sessionId])
@@ -338,6 +351,22 @@ export default function StudySession() {
             </details>
           : <div className="ss-loading">Loading theory…</div>
         }
+        {coldSolutionSteps.length > 0 && (
+          <details className="ss-solution" open={!gotItRight}>
+            <summary>
+              Worked solution{coldCorrectAnswer ? ` — answer: ${coldCorrectAnswer}` : ''} ({coldSolutionSteps.length} steps)
+            </summary>
+            <div
+              className="ss-solution-question"
+              dangerouslySetInnerHTML={{ __html: renderMath(problem?.statement ?? '') }}
+            />
+            <ol className="ss-steps">
+              {coldSolutionSteps.map((step, i) => (
+                <li key={i} dangerouslySetInnerHTML={{ __html: renderMath(step) }} />
+              ))}
+            </ol>
+          </details>
+        )}
         <button
           className="btn-primary ss-intro-btn"
           onClick={() => { if (sessionId !== null) void loadNext(sessionId) }}
@@ -478,6 +507,10 @@ export default function StudySession() {
           {feedback.solution_steps.length > 0 && (
             <details className="ss-solution" open={feedback.is_correct === false}>
               <summary>Worked solution ({feedback.solution_steps.length} steps)</summary>
+              <div
+                className="ss-solution-question"
+                dangerouslySetInnerHTML={{ __html: renderMath(problem.statement ?? '') }}
+              />
               <ol className="ss-steps">
                 {feedback.solution_steps.map((step, i) => (
                   <li

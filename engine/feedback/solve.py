@@ -956,25 +956,49 @@ def _s_conditional_expectation(ask: str, params: dict) -> Solved:
     table = np.array(params["table"])
     y_vals = np.array([0.0, 1.0, 2.0])
     px = table.sum(axis=1)
-    ey = float(np.dot(y_vals, table.sum(axis=0)))
     ey_x0 = float(np.dot(y_vals, table[0, :] / px[0]))
     ey_x1 = float(np.dot(y_vals, table[1, :] / px[1]))
+    px0 = round(float(px[0]), 4)
+    px1 = round(float(px[1]), 4)
+    row0 = [round(float(table[0, j]), 4) for j in range(3)]
+    row1 = [round(float(table[1, j]), 4) for j in range(3)]
+    cond0 = [round(float(table[0, j] / px[0]), 4) for j in range(3)]
+    cond1 = [round(float(table[1, j] / px[1]), 4) for j in range(3)]
+
     if ask == "cond_expectation":
         ans = round(ey_x1, 4)
-        terms = " + ".join(f"{y_vals[j]}·{table[1,j]/px[1]:.4f}" for j in range(3))
         return Solved(ans, [
-            "E[Y|X=1] = Σ y · P(Y=y|X=1)",
-            f"P(Y=y|X=1) = P(X=1,Y=y)/P(X=1),  P(X=1) = {round(float(px[1]),4)}",
-            f"E[Y|X=1] = {terms} = {ans}",
+            "Goal: E[Y|X=1] = Σ_y  y · P(Y=y | X=1)",
+            f"Step 1 — marginal P(X=1) = {row1[0]} + {row1[1]} + {row1[2]} = {px1}",
+            "Step 2 — conditional probs P(Y=j|X=1) = P(X=1,Y=j) / P(X=1):",
+            f"  P(Y=0|X=1) = {row1[0]} / {px1} = {cond1[0]}",
+            f"  P(Y=1|X=1) = {row1[1]} / {px1} = {cond1[1]}",
+            f"  P(Y=2|X=1) = {row1[2]} / {px1} = {cond1[2]}",
+            "Step 3 — weighted sum:",
+            f"  E[Y|X=1] = 0·{cond1[0]} + 1·{cond1[1]} + 2·{cond1[2]}",
+            f"           = 0 + {cond1[1]} + {round(2*cond1[2], 4)} = {ans}",
         ], {})
     if ask == "double_expectation":
+        ey_x0_r = round(ey_x0, 4)
+        ey_x1_r = round(ey_x1, 4)
         tower = ey_x0 * px[0] + ey_x1 * px[1]
         ans = round(float(tower), 4)
         return Solved(ans, [
             "Tower property: E[Y] = E[E[Y|X]] = E[Y|X=0]·P(X=0) + E[Y|X=1]·P(X=1)",
-            f"E[Y|X=0] = {round(ey_x0,4)},  P(X=0) = {round(float(px[0]),4)}",
-            f"E[Y|X=1] = {round(ey_x1,4)},  P(X=1) = {round(float(px[1]),4)}",
-            f"E[Y] = {round(ey_x0,4)}×{round(float(px[0]),4)} + {round(ey_x1,4)}×{round(float(px[1]),4)} = {ans}",
+            f"Marginals: P(X=0) = {px0},  P(X=1) = {px1}",
+            "Compute E[Y|X=0] — divide row 0 by P(X=0):",
+            f"  P(Y=0|X=0) = {row0[0]}/{px0} = {cond0[0]}",
+            f"  P(Y=1|X=0) = {row0[1]}/{px0} = {cond0[1]}",
+            f"  P(Y=2|X=0) = {row0[2]}/{px0} = {cond0[2]}",
+            f"  E[Y|X=0] = 0·{cond0[0]} + 1·{cond0[1]} + 2·{cond0[2]} = {ey_x0_r}",
+            "Compute E[Y|X=1] — divide row 1 by P(X=1):",
+            f"  P(Y=0|X=1) = {row1[0]}/{px1} = {cond1[0]}",
+            f"  P(Y=1|X=1) = {row1[1]}/{px1} = {cond1[1]}",
+            f"  P(Y=2|X=1) = {row1[2]}/{px1} = {cond1[2]}",
+            f"  E[Y|X=1] = 0·{cond1[0]} + 1·{cond1[1]} + 2·{cond1[2]} = {ey_x1_r}",
+            "Apply tower property:",
+            f"  E[Y] = {ey_x0_r}×{px0} + {ey_x1_r}×{px1}",
+            f"       = {round(ey_x0_r*px0,4)} + {round(ey_x1_r*px1,4)} = {ans}",
         ], {})
     return _unknown(ask)
 

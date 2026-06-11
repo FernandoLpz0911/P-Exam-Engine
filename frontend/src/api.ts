@@ -77,6 +77,9 @@ export const api = {
   getHint: (itemId: number) =>
     get<{ hint_steps: string[]; total: number }>(`/hint/${itemId}`),
 
+  getSolution: (itemId: number) =>
+    get<{ steps: string[]; correct_answer: string | null }>(`/solution/${itemId}`),
+
   chartUrl: (kind: 'timeline' | 'category' | 'predicted-vs-actual') =>
     `${BASE}/readiness/chart/${kind}`,
 }

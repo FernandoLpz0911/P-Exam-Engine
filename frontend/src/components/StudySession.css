@@ -181,6 +181,15 @@
 .ss-solution summary:hover { color: var(--text); }
 .ss-solution[open] summary { border-bottom: 1px solid var(--border); }
 
+.ss-solution-question {
+  padding: 14px 16px;
+  font-size: 14px;
+  line-height: 1.65;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-style: italic;
+}
+
 .ss-steps {
   padding: 16px 16px 16px 36px;
   display: flex;
