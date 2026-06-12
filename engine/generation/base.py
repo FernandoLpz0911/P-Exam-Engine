@@ -22,20 +22,20 @@ class Problem:
     seed: int = 0
 
 
-_GENERATORS: dict[str, Callable] = {}
+_generators: dict[str, Callable] = {}
 
 
 def register(kind: str) -> Callable:
     """Decorator that registers a generator function under the given kind key."""
     def decorator(fn: Callable) -> Callable:
-        _GENERATORS[kind] = fn
+        _generators[kind] = fn
         return fn
     return decorator
 
 
 def generate(kind: str, ask: str, ranges: dict, seed: int) -> Problem:
     """Dispatch to the registered generator for kind. Raises if none found."""
-    fn = _GENERATORS.get(kind)
+    fn = _generators.get(kind)
     if fn is None:
         raise ValueError(f"No generator registered for kind '{kind}'")
     return fn(ask, ranges, seed)

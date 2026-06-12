@@ -76,7 +76,6 @@ def identify_tag(
 
     # Kind-specific checks
     if kind == "binomial":
-        import numpy as np
         from scipy.stats import binom as binom_dist
         n, p = params["n"], params["p"]
         k = params.get("k", 0)

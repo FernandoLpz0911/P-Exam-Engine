@@ -7,8 +7,6 @@ concept_index of step t+1.  Padded steps are masked out of the loss.
 """
 from __future__ import annotations
 
-import json
-from pathlib import Path
 from typing import NamedTuple
 
 import torch

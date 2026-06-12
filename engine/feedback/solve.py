@@ -22,19 +22,19 @@ class Solved:
     intermediates: dict = field(default_factory=dict)
 
 
-_SOLVERS: dict[str, object] = {}
+_solvers: dict[str, object] = {}
 
 
 def _reg(kind: str):
     def decorator(fn):
-        _SOLVERS[kind] = fn
+        _solvers[kind] = fn
         return fn
     return decorator
 
 
 def solve(kind: str, ask: str, params: dict) -> Solved:
     """Dispatch to the right solver. Returns Solved with answer, steps, intermediates."""
-    fn = _SOLVERS.get(kind)
+    fn = _solvers.get(kind)
     if fn is None:
         return Solved(float("nan"), [f"No worked solution available for '{kind}'."], {})
     return fn(ask, params)
@@ -295,7 +295,7 @@ def _s_continuous_uniform(ask: str, params: dict) -> Solved:
         ans = round(a + p * width, 4)
         return Solved(ans, [
             f"X ~ Uniform({a}, {b})",
-            f"p-th percentile: x_p = a + p·(b-a)",
+            "p-th percentile: x_p = a + p·(b-a)",
             f"x_{{{int(p*100)}%}} = {a} + {p} × {width} = {ans}",
         ], {"width": width, "p": p})
     return _unknown(ask)
@@ -310,7 +310,7 @@ def _s_exponential(ask: str, params: dict) -> Solved:
         ans = round(exp_val, 4)
         return Solved(ans, [
             f"X ~ Exponential(λ = {lam})",
-            f"Survival: P(X > t) = e^{{-λt}}",
+            "Survival: P(X > t) = e^{-λt}",
             f"P(X > {t}) = e^{{-{lam}·{t}}} = e^{{-{round(lam*t, 4)}}} = {ans}",
         ], {"lam_t": round(lam * t, 4)})
     if ask == "prob_interval":
@@ -345,7 +345,7 @@ def _s_exponential(ask: str, params: dict) -> Solved:
         ans = round(float(np.exp(-lam * t)), 4)
         return Solved(ans, [
             f"X ~ Exponential(λ = {lam}) — memoryless property",
-            f"P(X > s+t | X > s) = P(X > t)  [exponential has no memory]",
+            "P(X > s+t | X > s) = P(X > t)  [exponential has no memory]",
             f"P(X > {t}) = e^{{-{lam}·{t}}} = {ans}",
         ], {"s": s, "t": t})
     return _unknown(ask)
@@ -669,13 +669,13 @@ def _s_expectation_generic(ask: str, params: dict) -> Solved:
     ex2 = round(1 * p1 + 4 * p2 + 9 * p3, 4)
     if ask == "mean":
         return Solved(ex, [
-            f"E[X] = Σ x·P(X=x)",
+            "E[X] = Σ x·P(X=x)",
             f"     = 1·{p1} + 2·{p2} + 3·{p3}",
             f"     = {round(p1,4)} + {round(2*p2,4)} + {round(3*p3,4)} = {ex}",
         ], {"ex": ex})
     if ask == "lotus":
         return Solved(ex2, [
-            f"E[X²] = Σ x²·P(X=x)  (Law of the Unconscious Statistician)",
+            "E[X²] = Σ x²·P(X=x)  (Law of the Unconscious Statistician)",
             f"      = 1²·{p1} + 2²·{p2} + 3²·{p3}",
             f"      = {round(p1,4)} + {round(4*p2,4)} + {round(9*p3,4)} = {ex2}",
         ], {"ex": ex})
@@ -692,7 +692,7 @@ def _s_variance_generic(ask: str, params: dict) -> Solved:
     sd = round(var ** 0.5, 4)
     if ask == "variance":
         return Solved(var, [
-            f"Var(X) = E[X²] - (E[X])²",
+            "Var(X) = E[X²] - (E[X])²",
             f"E[X]  = 1·{p1} + 2·{p2} + 3·{p3} = {round(ex,4)}",
             f"E[X²] = 1·{p1} + 4·{p2} + 9·{p3} = {round(ex2,4)}",
             f"Var(X) = {round(ex2,4)} - {round(ex,4)}² = {round(ex2,4)} - {round(ex**2,4)} = {var}",
@@ -720,7 +720,7 @@ def _s_mgf(ask: str, params: dict) -> Solved:
         ans = round(n * p * q + (n * p) ** 2, 4)
         return Solved(ans, [
             f"M(t) = ({q} + {p}·eᵗ)^{n}  →  X ~ Binomial(n={n}, p={p})",
-            f"E[X²] = M''(0) = Var(X) + (E[X])² = n·p·q + (n·p)²",
+            "E[X²] = M''(0) = Var(X) + (E[X])² = n·p·q + (n·p)²",
             f"      = {n}·{p}·{q} + ({n}·{p})²",
             f"      = {round(n*p*q,4)} + {round((n*p)**2,4)} = {ans}",
         ], {"ex": ex})
@@ -736,7 +736,7 @@ def _s_transformation_univariate(ask: str, params: dict) -> Solved:
         ans = round(float(1 - np.exp(-lam * y0 ** 0.5)), 4)
         return Solved(ans, [
             f"X ~ Exp(λ={lam}),  Y = X²",
-            f"CDF method: P(Y ≤ y₀) = P(X² ≤ y₀) = P(X ≤ √y₀)",
+            "CDF method: P(Y ≤ y₀) = P(X² ≤ y₀) = P(X ≤ √y₀)",
             f"P(X ≤ √{y0}) = P(X ≤ {sqrt_y0}) = 1 - e^{{-{lam}·{sqrt_y0}}}",
             f"= 1 - e^{{-{round(lam*sqrt_y0,4)}}} = {ans}",
         ], {"sqrt_y0": sqrt_y0})
@@ -744,10 +744,10 @@ def _s_transformation_univariate(ask: str, params: dict) -> Solved:
         y0 = params["y0"]
         ans = round(1 / (2 * y0 ** 0.5), 4)
         return Solved(ans, [
-            f"X ~ Uniform(0,1),  Y = X²",
-            f"Change of variables: f_Y(y) = f_X(g⁻¹(y)) · |dg⁻¹/dy|",
-            f"g⁻¹(y) = √y,  |dg⁻¹/dy| = 1/(2√y)",
-            f"f_X(√y) = 1 (uniform),  so f_Y(y) = 1/(2√y)",
+            "X ~ Uniform(0,1),  Y = X²",
+            "Change of variables: f_Y(y) = f_X(g⁻¹(y)) · |dg⁻¹/dy|",
+            "g⁻¹(y) = √y,  |dg⁻¹/dy| = 1/(2√y)",
+            "f_X(√y) = 1 (uniform),  so f_Y(y) = 1/(2√y)",
             f"f_Y({y0}) = 1/(2√{y0}) = 1/{round(2*y0**0.5,4)} = {ans}",
         ], {})
     return _unknown(ask)
@@ -769,7 +769,7 @@ def _s_percentile(ask: str, params: dict) -> Solved:
         ans = round(float(np.log(2) / lam), 4)
         return Solved(ans, [
             f"X ~ Exp(λ={lam}),  median: solve F(x) = 0.5",
-            f"1 - e^{{-λx}} = 0.5  →  e^{{-λx}} = 0.5  →  x = ln(2)/λ",
+            "1 - e^{-λx} = 0.5  →  e^{-λx} = 0.5  →  x = ln(2)/λ",
             f"= {round(float(np.log(2)),6)} / {lam} = {ans}",
         ], {})
     return _unknown(ask)
@@ -845,8 +845,10 @@ def _s_conditional_dist(ask: str, params: dict) -> Solved:
         return Solved(ans, [
             "P(Y ≤ 1 | X=0) = [P(X=0,Y=0) + P(X=0,Y=1)] / P(X=0)",
             f"P(X=0) = {px0}",
-            f"Numerator = {table[0,0]:.4f} + {table[0,1]:.4f} = {round(float(table[0,0]+table[0,1]),4)}",
-            f"P(Y ≤ 1 | X=0) = {round(float(table[0,0]+table[0,1]),4)} / {px0} = {ans}",
+            f"Numerator = {table[0,0]:.4f} + {table[0,1]:.4f}"
+            f" = {round(float(table[0,0]+table[0,1]),4)}",
+            f"P(Y ≤ 1 | X=0) = "
+            f"{round(float(table[0,0]+table[0,1]),4)} / {px0} = {ans}",
         ], {})
     return _unknown(ask)
 
@@ -919,9 +921,11 @@ def _s_correlation(ask: str, params: dict) -> Solved:
     if ask == "correlation":
         return Solved(ans, [
             "ρ(X,Y) = Cov(X,Y) / (σ_X · σ_Y)",
-            f"Cov(X,Y) = E[XY] - E[X]·E[Y] = {round(exy,4)} - {round(ex,4)}×{round(ey,4)} = {round(cov,4)}",
+            f"Cov(X,Y) = E[XY] - E[X]·E[Y]"
+            f" = {round(exy,4)} - {round(ex,4)}×{round(ey,4)} = {round(cov,4)}",
             f"σ_X = √Var(X) = √{round(vx,4)} = {round(sx,4)},  σ_Y = {round(sy,4)}",
-            f"ρ = {round(cov,4)} / ({round(sx,4)}×{round(sy,4)}) = {round(cov,4)}/{round(denom,4)} = {ans}",
+            f"ρ = {round(cov,4)} / ({round(sx,4)}×{round(sy,4)})"
+            f" = {round(cov,4)}/{round(denom,4)} = {ans}",
         ], {"cov": round(cov, 4), "sx": round(sx, 4), "sy": round(sy, 4)})
     return _unknown(ask)
 
@@ -938,7 +942,8 @@ def _s_expectation_joint(ask: str, params: dict) -> Solved:
         ans = round(exy, 4)
         return Solved(ans, [
             "E[XY] = ΣΣ x·y·P(X=x, Y=y)",
-            f"= 1·1·{table[0,0]:.4f} + 1·2·{table[0,1]:.4f} + 2·1·{table[1,0]:.4f} + 2·2·{table[1,1]:.4f}",
+            f"= 1·1·{table[0,0]:.4f} + 1·2·{table[0,1]:.4f}"
+            f" + 2·1·{table[1,0]:.4f} + 2·2·{table[1,1]:.4f}",
             f"= {ans}",
         ], {})
     if ask == "E_sum":
@@ -1072,7 +1077,7 @@ def _s_order_statistics(ask: str, params: dict) -> Solved:
         ans = round((1 - ft) ** n, 4)
         return Solved(ans, [
             f"X₁,…,X_{n} iid Exp(λ={lam})",
-            f"P(min > t) = P(all Xᵢ > t) = [P(X > t)]^n = [1-F(t)]^n",
+            "P(min > t) = P(all Xᵢ > t) = [P(X > t)]^n = [1-F(t)]^n",
             f"= {sf}^{n} = {ans}",
         ], {"sf": sf})
     return _unknown(ask)
@@ -1089,7 +1094,7 @@ def _s_clt(ask: str, params: dict) -> Solved:
         sigma_xbar = round((sigma2 / n) ** 0.5, 4)
         return Solved(ans, [
             f"Xᵢ ~ Exp(λ={lam}) iid,  n={n},  μ={mu}, σ²={sigma2}",
-            f"CLT: X̄ ≈ N(μ, σ²/n)",
+            "CLT: X̄ ≈ N(μ, σ²/n)",
             f"σ_{{X̄}} = √(σ²/n) = √({sigma2}/{n}) = {sigma_xbar}",
             f"z = (c-μ)/σ_{{X̄}} = ({c}-{mu})/{sigma_xbar} = {z}",
             f"P(X̄ ≤ {c}) ≈ Φ({z}) = {ans}",
@@ -1115,7 +1120,7 @@ def _s_chebyshev(ask: str, params: dict) -> Solved:
     if ask == "chebyshev_bound":
         ans = round(1 / k ** 2, 4)
         return Solved(ans, [
-            f"Chebyshev: P(|X-μ| ≥ k·σ) ≤ 1/k²",
+            "Chebyshev: P(|X-μ| ≥ k·σ) ≤ 1/k²",
             f"μ={mu}, σ²={sigma2}, σ={sigma}, k={k}",
             f"P(|X-{mu}| ≥ {k}·{sigma}) ≤ 1/{k}² = 1/{round(k**2,4)} = {ans}",
         ], {"sigma": sigma})
@@ -1123,7 +1128,7 @@ def _s_chebyshev(ask: str, params: dict) -> Solved:
         t = params["t"]
         ans = round(mu / t, 4)
         return Solved(ans, [
-            f"Markov's inequality: P(X ≥ t) ≤ E[X]/t  (requires X ≥ 0)",
+            "Markov's inequality: P(X ≥ t) ≤ E[X]/t  (requires X ≥ 0)",
             f"E[X] = {mu},  t = {t}",
             f"P(X ≥ {t}) ≤ {mu}/{t} = {ans}",
         ], {"t": t})
@@ -1138,7 +1143,7 @@ def _s_moments(ask: str, params: dict) -> Solved:
     if ask == "ex_squared":
         m2 = round(sigma2 + mu ** 2, 4)
         return Solved(m2, [
-            f"Key identity: E[X²] = Var(X) + (E[X])²",
+            "Key identity: E[X²] = Var(X) + (E[X])²",
             f"E[X] = {mu},  Var(X) = {sigma2}",
             f"E[X²] = {sigma2} + {mu}² = {sigma2} + {round(mu**2, 4)} = {m2}",
         ], {"m2": m2})
@@ -1146,7 +1151,7 @@ def _s_moments(ask: str, params: dict) -> Solved:
         m2 = params["m2"]
         ans = round(m2 - mu ** 2, 4)
         return Solved(ans, [
-            f"Computational formula: Var(X) = E[X²] − (E[X])²",
+            "Computational formula: Var(X) = E[X²] − (E[X])²",
             f"E[X] = {mu},  E[X²] = {m2}",
             f"Var(X) = {m2} − {mu}² = {m2} − {round(mu**2, 4)} = {ans}",
         ], {})
@@ -1161,7 +1166,7 @@ def _s_pareto(ask: str, params: dict) -> Solved:
         ans = round(theta / (alpha - 1), 4)
         return Solved(ans, [
             f"X ~ Pareto(α={alpha}, θ={theta}),  S(x) = (θ/(x+θ))^α",
-            f"E[X] = θ / (α−1)  [requires α > 1]",
+            "E[X] = θ / (α−1)  [requires α > 1]",
             f"     = {theta} / ({alpha}−1) = {theta} / {round(alpha-1,1)} = {ans}",
         ], {})
     if ask == "survival":
@@ -1170,7 +1175,7 @@ def _s_pareto(ask: str, params: dict) -> Solved:
         ans = round(ratio ** alpha, 4)
         return Solved(ans, [
             f"X ~ Pareto(α={alpha}, θ={theta})",
-            f"S(x) = P(X > x) = (θ/(x+θ))^α",
+            "S(x) = P(X > x) = (θ/(x+θ))^α",
             f"S({x}) = ({theta}/({x}+{theta}))^{alpha}",
             f"      = ({theta}/{round(x+theta,4)})^{alpha}",
             f"      = {round(ratio,4)}^{alpha} = {ans}",
@@ -1182,7 +1187,7 @@ def _s_pareto(ask: str, params: dict) -> Solved:
         ans = round(s1 - s2, 4)
         return Solved(ans, [
             f"X ~ Pareto(α={alpha}, θ={theta})",
-            f"P(a < X < b) = S(a) − S(b) where S(x) = (θ/(x+θ))^α",
+            "P(a < X < b) = S(a) − S(b) where S(x) = (θ/(x+θ))^α",
             f"S({x1}) = ({theta}/{round(x1+theta,4)})^{alpha} = {s1}",
             f"S({x2}) = ({theta}/{round(x2+theta,4)})^{alpha} = {s2}",
             f"P({x1} < X < {x2}) = {s1} − {s2} = {ans}",
@@ -1192,8 +1197,8 @@ def _s_pareto(ask: str, params: dict) -> Solved:
 
 @_reg("weibull")
 def _s_weibull(ask: str, params: dict) -> Solved:
-    from math import gamma as gamma_fn
     import math
+    from math import gamma as gamma_fn
     alpha = params["alpha"]
     theta = params["theta"]
     if ask == "survival":
@@ -1202,7 +1207,7 @@ def _s_weibull(ask: str, params: dict) -> Solved:
         ans = round(math.exp(-exponent), 4)
         return Solved(ans, [
             f"X ~ Weibull(α={alpha}, θ={theta})",
-            f"S(x) = P(X > x) = exp(−(x/θ)^α)",
+            "S(x) = P(X > x) = exp(−(x/θ)^α)",
             f"S({x}) = exp(−({x}/{theta})^{alpha})",
             f"      = exp(−{exponent}) = {ans}",
         ], {"exponent": exponent})
@@ -1212,7 +1217,7 @@ def _s_weibull(ask: str, params: dict) -> Solved:
         ans = round(1 - math.exp(-exponent), 4)
         return Solved(ans, [
             f"X ~ Weibull(α={alpha}, θ={theta})",
-            f"F(x) = 1 − exp(−(x/θ)^α)",
+            "F(x) = 1 − exp(−(x/θ)^α)",
             f"F({x}) = 1 − exp(−({x}/{theta})^{alpha})",
             f"      = 1 − exp(−{exponent}) = {ans}",
         ], {"exponent": exponent})
@@ -1221,7 +1226,7 @@ def _s_weibull(ask: str, params: dict) -> Solved:
         ans = round(theta * g, 4)
         return Solved(ans, [
             f"X ~ Weibull(α={alpha}, θ={theta})",
-            f"E[X] = θ · Γ(1 + 1/α)",
+            "E[X] = θ · Γ(1 + 1/α)",
             f"     = {theta} · Γ(1 + 1/{alpha})",
             f"     = {theta} · Γ({round(1 + 1/alpha, 4)})",
             f"     = {theta} · {g} = {ans}",
@@ -1237,7 +1242,7 @@ def _s_transformations_multi(ask: str, params: dict) -> Solved:
         nlam = round(n * lam, 4)
         ans = round(math.exp(-nlam * t), 4)
         return Solved(ans, [
-            f"Key result: min of n iid Exp(λ) ~ Exp(nλ)",
+            "Key result: min of n iid Exp(λ) ~ Exp(nλ)",
             f"n={n}, λ={lam}  →  M = min ~ Exp({n}×{lam}) = Exp({nlam})",
             f"P(M > {t}) = exp(−{nlam}×{t}) = exp(−{round(nlam*t,4)}) = {ans}",
         ], {"n_lam": nlam})

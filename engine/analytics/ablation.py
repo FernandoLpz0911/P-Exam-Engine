@@ -18,9 +18,8 @@ from pathlib import Path
 
 import torch
 
-from engine.analytics.readiness import BAND_WEIGHT, compute_readiness
+from engine.analytics.readiness import compute_readiness
 from engine.db.dao import Concept
-
 
 
 def _fresh_skill(concept_ids: list[str], base: float) -> dict[str, float]:
@@ -139,7 +138,7 @@ def run_ablation(
     concepts: list[Concept] = []  # filled below inside env
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    rng = random.Random(seed)
+    random.Random(seed)
 
     with tempfile.TemporaryDirectory() as tmp:
         db_path = str(Path(tmp) / "warmup.db")

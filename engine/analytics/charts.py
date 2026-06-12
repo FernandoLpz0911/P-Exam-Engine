@@ -1,12 +1,14 @@
-"""P7.3 — Matplotlib charts: readiness over time, per-category mastery."""
+"""Matplotlib charts: readiness over time, per-category mastery."""
 from __future__ import annotations
 
 import io
-
-import matplotlib; matplotlib.use("Agg")  # must precede pyplot import
-import matplotlib.dates as mdates
-import matplotlib.pyplot as plt
 from datetime import datetime
+
+import matplotlib  # noqa: E402
+
+matplotlib.use("Agg")  # must be called before importing pyplot
+import matplotlib.dates as mdates  # noqa: E402
+import matplotlib.pyplot as plt  # noqa: E402
 
 
 def _fig_to_png(fig: plt.Figure) -> bytes:

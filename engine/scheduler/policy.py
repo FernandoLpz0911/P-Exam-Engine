@@ -1,3 +1,17 @@
+"""
+Concept-selection policy: picks the next concept to study.
+
+Entry point: next_concept(weakness) → Concept | None
+
+Priority order
+--------------
+0. Retry queue — exact (kind, ask) of a recently missed problem.
+1. Overdue cards — ranked by weakness × exam_weight_tier.
+   weakness = 1 − P(correct) from DKT when active, else FSRS retrievability urgency.
+2. Frontier (new) concepts — ranked by exam_weight_tier.
+
+Returns None when no concepts are due yet.
+"""
 from __future__ import annotations
 
 import copy

@@ -1,3 +1,13 @@
+"""
+FSRS card state: persistence and rating application.
+
+``CardState`` mirrors one row in the ``card_state`` table.  The three public
+functions form the full lifecycle:
+
+    cs = get_or_create(concept_id)   # load (or default) from DB
+    cs = apply_rating(cs, rating)    # compute updated state via py-fsrs
+    save(cs)                         # write back to DB
+"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -26,6 +36,7 @@ class CardState:
 
 
 def get_or_create(concept_id: str) -> CardState:
+    """Load card state from DB, or return a fresh default if first encounter."""
     with get_connection() as conn:
         row = conn.execute(
             "SELECT * FROM card_state WHERE concept_id = ?", (concept_id,)
@@ -77,6 +88,7 @@ def apply_rating(card_state: CardState, rating: int) -> CardState:
 
 
 def save(card_state: CardState) -> None:
+    """Upsert card state to DB (INSERT OR REPLACE on concept_id primary key)."""
     with get_connection() as conn:
         conn.execute(
             """

@@ -1,4 +1,14 @@
-"""P5.4 — Load DKT checkpoint → P(correct) per concept for current history."""
+"""
+DKT inference: load the best checkpoint and predict P(correct) per concept.
+
+Main entry points
+-----------------
+predict(history)     Given a (concept_id, is_correct) sequence, returns a dict
+                     mapping each concept_id to its estimated P(correct).
+dkt_is_active()      Returns True only when both the interaction-count gate and
+                     the AUC gate are cleared (see engine/config.py).
+checkpoint_meta()    Reads epoch/val_auc/n_concepts from the saved checkpoint.
+"""
 from __future__ import annotations
 
 import torch

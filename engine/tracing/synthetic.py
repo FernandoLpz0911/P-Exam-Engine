@@ -33,7 +33,7 @@ def seed_synthetic(
     rng = random.Random(rng_seed)
     concept_index = load_index()
     concept_ids = sorted(concept_index.keys())
-    M = len(concept_ids)
+    len(concept_ids)
 
     # Per-concept skill: starts low, improves independently
     skill: dict[str, float] = {cid: base_accuracy for cid in concept_ids}
