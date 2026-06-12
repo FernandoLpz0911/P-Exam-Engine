@@ -1,4 +1,4 @@
-"""P5.3 — DKT training loop: BCE + mask, grad clip, AUC eval, checkpoint."""
+"""DKT training loop: masked BCE loss, gradient clipping, AUC evaluation, checkpoint."""
 from __future__ import annotations
 
 import json
@@ -26,11 +26,11 @@ def _bce_loss(
     """Masked BCE: only valid steps contribute, gathered at next concept."""
     # Gather predicted P(correct) at next-step concept index
     # t_indices: (B, T) long
-    t_idx = batch.t_indices.unsqueeze(-1)          # (B, T, 1)
-    p = preds.gather(2, t_idx).squeeze(-1)          # (B, T)
+    concept_idx = batch.t_indices.unsqueeze(-1)     # (B, T, 1) — for gather
+    p_correct = preds.gather(2, concept_idx).squeeze(-1)  # (B, T)
 
     loss = nn.functional.binary_cross_entropy(
-        p[batch.mask], batch.targets[batch.mask]
+        p_correct[batch.mask], batch.targets[batch.mask]
     )
     return loss
 
@@ -49,11 +49,11 @@ def _eval_auc(
         for batch in batches:
             x = batch.inputs.to(device)
             preds = model(x)
-            t_idx = batch.t_indices.unsqueeze(-1).to(device)
-            p = preds.gather(2, t_idx).squeeze(-1).cpu()
+            concept_idx = batch.t_indices.unsqueeze(-1).to(device)
+            p_correct = preds.gather(2, concept_idx).squeeze(-1).cpu()
             mask = batch.mask
 
-            all_preds.extend(p[mask].tolist())
+            all_preds.extend(p_correct[mask].tolist())
             all_targets.extend(batch.targets[mask].tolist())
 
     if len(set(all_targets)) < 2:

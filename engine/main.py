@@ -165,13 +165,13 @@ def get_next(session_id: int) -> NextOut:
             message="No concepts due. Check back later.",
         )
 
-    card_st = store.get_or_create(concept.id)
-    is_new_concept = card_st.reps == 0
+    card_state = store.get_or_create(concept.id)
+    is_new_concept = card_state.reps == 0
 
     if concept.generator is not None:
         gen_spec = concept.generator
         max_tier = max_tier_for_reps(
-            card_st.reps, DIFFICULTY_TIER2_REPS, DIFFICULTY_TIER3_REPS
+            card_state.reps, DIFFICULTY_TIER2_REPS, DIFFICULTY_TIER3_REPS
         )
         eligible = filter_asks(
             gen_spec["kind"], gen_spec["params"]["ask"], max_tier
@@ -341,16 +341,16 @@ def get_state() -> dict:
     """Return FSRS card state for every concept (for the dashboard)."""
     concepts = dao.get_all_concepts()
     states = []
-    for c in concepts:
-        cs = store.get_or_create(c.id)
+    for concept in concepts:
+        card_state = store.get_or_create(concept.id)
         states.append({
-            "concept_id": c.id,
-            "concept_name": c.name,
-            "reps": cs.reps,
-            "lapses": cs.lapses,
-            "stability": cs.stability,
-            "due": cs.due.isoformat() if cs.due else None,
-            "state": cs.state,
+            "concept_id": concept.id,
+            "concept_name": concept.name,
+            "reps": card_state.reps,
+            "lapses": card_state.lapses,
+            "stability": card_state.stability,
+            "due": card_state.due.isoformat() if card_state.due else None,
+            "state": card_state.state,
         })
     return {"states": states}
 

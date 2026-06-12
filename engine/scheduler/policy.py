@@ -56,15 +56,15 @@ def next_concept(
     frontier: list[tuple[int, Concept]] = []
 
     for concept in available:
-        cs = store.get_or_create(concept.id)
-        if cs.reps == 0:
+        card_state = store.get_or_create(concept.id)
+        if card_state.reps == 0:
             frontier.append((concept.exam_weight_tier, concept))
-        elif cs.due is not None and cs.due <= now:
+        elif card_state.due is not None and card_state.due <= now:
             if weakness is not None:
-                w = weakness.get(concept.id, 0.5)
+                urgency = weakness.get(concept.id, 0.5)
             else:
-                w = _urgency(cs, now)
-            score = w * concept.exam_weight_tier
+                urgency = _urgency(card_state, now)
+            score = urgency * concept.exam_weight_tier
             overdue.append((score, concept))
 
     if overdue:
