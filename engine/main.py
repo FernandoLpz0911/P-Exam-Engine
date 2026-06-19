@@ -7,6 +7,7 @@ import json
 import math
 import secrets
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 
 import numpy as np
 import torch
@@ -17,18 +18,23 @@ from pydantic import BaseModel
 from engine.analytics import charts
 from engine.analytics import readiness as readiness_mod
 from engine.config import (
+    DIFFICULTY_ACCURACY_WINDOW,
+    DIFFICULTY_MIN_ACCURACY,
     DIFFICULTY_TIER2_REPS,
     DIFFICULTY_TIER3_REPS,
     DKT_MIN_AUC,
     DKT_MIN_INTERACTIONS,
+    EXAM_DATE,
+    NEW_CONCEPTS_PER_DAY,
+    PASS_READINESS,
 )
 from engine.db import dao
 from engine.db.connection import get_connection, init_db
 from engine.feedback.compose import compose_feedback
 from engine.feedback.solve import solve as _solve
 from engine.generation.base import Problem, generate, pick_ask
-from engine.generation.difficulty import filter_asks, max_tier_for_reps
-from engine.scheduler import policy, retry, store
+from engine.generation.difficulty import filter_asks, max_tier_for_progress
+from engine.scheduler import mastery, policy, retry, store
 from engine.tracing import infer as dkt_infer
 from engine.tracing.train import train as dkt_train
 
@@ -64,6 +70,7 @@ class NextOut(BaseModel):
     choices: list[str] | None
     message: str | None
     is_new_concept: bool = False
+    selection_reason: str | None = None
 
 
 class AnswerIn(BaseModel):
@@ -151,12 +158,12 @@ def get_next(session_id: int) -> NextOut:
     """Select next concept via FSRS policy (DKT-weighted when active) and serve a problem."""
     weakness: dict[str, float] | None = None
     if dkt_infer.dkt_is_active():
-        history = dao.get_interaction_history()
+        history = dao.get_interaction_history_timed()
         preds = dkt_infer.predict(history)
         if preds:
             weakness = {cid: 1.0 - p for cid, p in preds.items()}
-    concept = policy.next_concept(weakness=weakness)
-    if concept is None:
+    selection = policy.select_next(weakness=weakness)
+    if selection is None:
         return NextOut(
             item_id=None,
             concept_id=None,
@@ -166,13 +173,19 @@ def get_next(session_id: int) -> NextOut:
             message="No concepts due. Check back later.",
         )
 
+    concept = selection.concept
+    reason = selection.reason
     card_state = store.get_or_create(concept.id)
     is_new_concept = card_state.reps == 0
 
     if concept.generator is not None:
         gen_spec = concept.generator
-        max_tier = max_tier_for_reps(
-            card_state.reps, DIFFICULTY_TIER2_REPS, DIFFICULTY_TIER3_REPS
+        max_tier = max_tier_for_progress(
+            card_state.reps,
+            dao.get_concept_accuracy(concept.id, DIFFICULTY_ACCURACY_WINDOW),
+            DIFFICULTY_TIER2_REPS,
+            DIFFICULTY_TIER3_REPS,
+            DIFFICULTY_MIN_ACCURACY,
         )
         eligible = filter_asks(
             gen_spec["kind"], gen_spec["params"]["ask"], max_tier
@@ -187,6 +200,7 @@ def get_next(session_id: int) -> NextOut:
             choices=problem.choices,
             message=None,
             is_new_concept=is_new_concept,
+            selection_reason=reason,
         )
 
     # Concepts without a generator are served as plain "review this" prompts.
@@ -202,6 +216,7 @@ def get_next(session_id: int) -> NextOut:
         choices=None,
         message=None,
         is_new_concept=is_new_concept,
+        selection_reason=reason,
     )
 
 
@@ -321,6 +336,14 @@ def post_train() -> TrainOut:
     )
 
 
+@app.post("/dkt/pretrain")
+def post_pretrain() -> dict:
+    """Pretrain DKT on synthetic data so it can contribute before real data accrues."""
+    from engine.tracing.pretrain import pretrain
+    result = pretrain()
+    return {**result, "dkt_active": dkt_infer.dkt_is_active()}
+
+
 @app.get("/state")
 def get_state() -> dict:
     """Return FSRS card state for every concept (for the dashboard)."""
@@ -367,7 +390,7 @@ def get_readiness(snapshot: bool = True) -> dict:
     concepts = dao.get_all_concepts()
     p_correct: dict[str, float] | None = None
     if dkt_infer.dkt_is_active():
-        history = dao.get_interaction_history()
+        history = dao.get_interaction_history_timed()
         p_correct = dkt_infer.predict(history)
 
     score, detail = readiness_mod.compute_readiness(concepts, p_correct)
@@ -379,6 +402,7 @@ def get_readiness(snapshot: bool = True) -> dict:
         "score": score,
         "dkt_active": p_correct is not None,
         "detail": detail,
+        "calibration": readiness_mod.calibrated_readiness(score),
     }
 
 
@@ -401,7 +425,7 @@ def get_chart_category() -> object:
     concepts = dao.get_all_concepts()
     p_correct: dict[str, float] | None = None
     if dkt_infer.dkt_is_active():
-        history = dao.get_interaction_history()
+        history = dao.get_interaction_history_timed()
         p_correct = dkt_infer.predict(history)
     _, detail = readiness_mod.compute_readiness(concepts, p_correct)
     png = charts.category_mastery(detail)
@@ -421,7 +445,7 @@ def post_sample_exam(body: SampleExamIn) -> dict:
     """Record sample exam, tagging current readiness prediction."""
     predicted: float | None = None
     if dkt_infer.dkt_is_active():
-        history = dao.get_interaction_history()
+        history = dao.get_interaction_history_timed()
         p_correct = dkt_infer.predict(history)
         if p_correct:
             concepts = dao.get_all_concepts()
@@ -634,6 +658,89 @@ def post_ablation_chart() -> object:
         result["fsrs_only"], result["dkt_hybrid"]
     )
     return Response(content=png, media_type="image/png")
+
+
+@app.get("/exam/status")
+def get_exam_status() -> dict:
+    """Exam countdown plus a readiness projection against the pass threshold."""
+    from engine.scheduler.retention import days_until_exam
+
+    days = days_until_exam()
+    snapshots = readiness_mod.get_snapshots()
+    points: list[tuple[float, float]] = []
+    for snap in snapshots:
+        try:
+            t = datetime.fromisoformat(snap["taken_at"]).timestamp() / 86400.0
+        except (ValueError, TypeError):
+            continue
+        points.append((t, snap["score"]))
+
+    current = snapshots[-1]["score"] if snapshots else None
+    projected = (
+        readiness_mod.project_readiness(points, days) if days is not None else None
+    )
+    return {
+        "exam_date": EXAM_DATE,
+        "days_until_exam": days,
+        "current_readiness": current,
+        "projected_readiness": projected,
+        "pass_readiness": PASS_READINESS,
+        "on_track": projected is not None and projected >= PASS_READINESS,
+    }
+
+
+@app.get("/plan/today")
+def get_today_plan() -> dict:
+    """Today's study plan: due reviews, remaining new-concept budget, and streak."""
+    available = mastery.unlocked_concepts(dao.get_all_concepts())
+    now = datetime.now(timezone.utc)
+    due_now = 0
+    new_available = 0
+    for concept in available:
+        card_state = store.get_or_create(concept.id)
+        if card_state.reps == 0:
+            new_available += 1
+        elif card_state.due is not None and card_state.due <= now:
+            due_now += 1
+
+    new_today = dao.count_new_concepts_today()
+    return {
+        "due_now": due_now,
+        "new_available": new_available,
+        "new_introduced_today": new_today,
+        "new_budget_remaining": max(0, NEW_CONCEPTS_PER_DAY - new_today),
+        "answered_today": dao.count_answered_today(),
+        "streak_days": dao.get_study_streak(),
+    }
+
+
+@app.get("/mistakes")
+def get_mistakes(limit: int = 100) -> dict:
+    """Recent wrong answers grouped by misconception tag, for targeted review."""
+    from engine.feedback.misconceptions import get_note, identify_tag
+
+    groups: dict[str, dict] = {}
+    for mistake in dao.get_recent_mistakes(limit):
+        if ":" not in mistake["problem_kind"]:
+            continue
+        kind, ask = mistake["problem_kind"].split(":", 1)
+        try:
+            solved = _solve(kind, ask, mistake["params"])
+            user_val = (
+                float(mistake["user_answer"]) if mistake["user_answer"] else float("nan")
+            )
+            tag = identify_tag(kind, ask, mistake["params"], user_val, solved.answer)
+        except Exception:
+            tag = "generic"
+        group = groups.setdefault(
+            tag, {"tag": tag, "note": get_note(tag), "count": 0, "concepts": []}
+        )
+        group["count"] += 1
+        if mistake["concept_id"] not in group["concepts"]:
+            group["concepts"].append(mistake["concept_id"])
+
+    grouped = sorted(groups.values(), key=lambda g: g["count"], reverse=True)
+    return {"groups": grouped, "total": sum(g["count"] for g in grouped)}
 
 
 def _format_answer(value: object) -> str:

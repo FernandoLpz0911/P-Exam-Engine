@@ -1,7 +1,6 @@
 """P7.6 — Ablation tests."""
 from __future__ import annotations
 
-import pytest
 from fastapi.testclient import TestClient
 
 from engine.main import app

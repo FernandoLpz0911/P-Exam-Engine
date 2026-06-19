@@ -148,6 +148,26 @@ def max_tier_for_reps(reps: int, tier2_threshold: int, tier3_threshold: int) -> 
     return 1
 
 
+def max_tier_for_progress(
+    reps: int,
+    accuracy: float | None,
+    tier2_threshold: int,
+    tier3_threshold: int,
+    min_accuracy: float,
+) -> int:
+    """Difficulty ceiling from reps, held one tier back until accuracy is proven.
+
+    `reps` sets the reps-based ceiling. Recent `accuracy` (fraction-correct for
+    the concept, or None when it has no answered history) acts as a brake: until
+    it clears `min_accuracy`, the ceiling drops one tier (never below 1) so the
+    learner is not pushed to harder problems while still missing easier ones.
+    """
+    reps_ceiling = max_tier_for_reps(reps, tier2_threshold, tier3_threshold)
+    if accuracy is not None and accuracy >= min_accuracy:
+        return reps_ceiling
+    return max(1, reps_ceiling - 1)
+
+
 def filter_asks(kind: str, ask_list: list[str], max_tier: int) -> list[str]:
     """Return asks with difficulty <= max_tier. Falls back to full list if none qualify."""
     eligible = [a for a in ask_list if ASK_DIFFICULTY.get((kind, a), 2) <= max_tier]

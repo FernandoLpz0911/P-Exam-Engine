@@ -15,6 +15,7 @@ Returns None when no concepts are due yet.
 from __future__ import annotations
 
 import copy
+from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from engine.config import PREREQUISITE_WARMTH_DAYS
@@ -25,26 +26,41 @@ from engine.scheduler.fsrs_core import retrievability
 from engine.scheduler.store import CardState
 
 
+@dataclass
+class Selection:
+    """The chosen concept plus why the policy picked it (for UI + logging)."""
+
+    concept: Concept
+    reason: str  # "retry" | "review" | "new"
+
+
 def next_concept(
     weakness: dict[str, float] | None = None,
 ) -> Concept | None:
-    """Select the highest-priority concept for the next study item.
+    """Backward-compatible wrapper: the chosen concept without the reason."""
+    selection = select_next(weakness)
+    return selection.concept if selection is not None else None
+
+
+def select_next(
+    weakness: dict[str, float] | None = None,
+) -> Selection | None:
+    """Select the highest-priority concept and the reason it was chosen.
 
     Priority order:
-      0. Retry queue — same (kind, ask) as a recently missed problem.
-      1. Overdue review cards — ranked by weakness × exam_weight_tier.
+      0. "retry"  — same (kind, ask) as a recently missed problem.
+      1. "review" — overdue cards ranked by weakness × exam_weight_tier.
          weakness = 1 − P(correct) from DKT when active, else FSRS urgency.
-      2. New/frontier concepts — ranked by exam_weight_tier.
+      2. "new"    — frontier concepts ranked by exam_weight_tier.
 
     Returns None when everything is due in the future.
     """
-    # Error-correction: replay the missed (kind, ask) before FSRS scheduling.
     entry = retry.dequeue()
     if entry is not None:
         concept = _find_concept(entry["concept_id"])
         if concept is not None and concept.generator is not None:
-            return _pin_ask(concept, entry["ask"])
-        # If concept missing or has no generator, fall through to normal scheduling.
+            return Selection(_pin_ask(concept, entry["ask"]), "retry")
+        # Concept missing or has no generator: fall through to normal scheduling.
 
     concepts = dao.get_all_concepts()
     available = mastery.unlocked_concepts(concepts)
@@ -74,9 +90,9 @@ def next_concept(
             (score * _warmth_multiplier(concept, now), concept)
             for score, concept in overdue
         ]
-        return max(scored, key=lambda x: x[0])[1]
+        return Selection(max(scored, key=lambda x: x[0])[1], "review")
     if frontier:
-        return max(frontier, key=lambda x: x[0])[1]
+        return Selection(max(frontier, key=lambda x: x[0])[1], "new")
     return None
 
 

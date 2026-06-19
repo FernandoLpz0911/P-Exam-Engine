@@ -12,6 +12,9 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 
+import numpy as np
+
+from engine.config import READINESS_MIN_CALIBRATION_POINTS
 from engine.db.connection import get_connection
 from engine.db.dao import Concept
 
@@ -91,6 +94,74 @@ def compute_readiness(
         }
 
     return round(readiness, 4), detail
+
+
+def fit_calibration(
+    points: list[tuple[float | None, float | None]],
+) -> tuple[float, float] | None:
+    """Least-squares line mapping raw readiness → observed exam score.
+
+    `points` are (predicted_readiness, actual_score) pairs from logged sample
+    exams. Returns (slope, intercept), or None when there are too few usable
+    points or the predictions have no spread to fit a line through.
+    """
+    usable = [(p, a) for p, a in points if p is not None and a is not None]
+    if len(usable) < READINESS_MIN_CALIBRATION_POINTS:
+        return None
+    xs = [p for p, _ in usable]
+    ys = [a for _, a in usable]
+    if max(xs) - min(xs) < 1e-6:
+        return None
+    slope, intercept = np.polyfit(xs, ys, 1)
+    return float(slope), float(intercept)
+
+
+def apply_calibration(raw: float, params: tuple[float, float] | None) -> float:
+    """Map a raw readiness score through the calibration line, clamped to [0, 1]."""
+    if params is None:
+        return raw
+    slope, intercept = params
+    return float(min(1.0, max(0.0, slope * raw + intercept)))
+
+
+def calibrated_readiness(raw: float) -> dict:
+    """Remap a raw readiness score onto observed exam outcomes.
+
+    Returns {raw, calibrated, n_points, slope, intercept}. Before enough sample
+    exams are logged, calibrated == raw and slope/intercept are None.
+    """
+    from engine.db.dao import get_sample_exams
+
+    exams = get_sample_exams()
+    points = [(e.get("predicted"), e.get("score")) for e in exams]
+    params = fit_calibration(points)
+    return {
+        "raw": round(raw, 4),
+        "calibrated": round(apply_calibration(raw, params), 4),
+        "n_points": sum(1 for p, a in points if p is not None and a is not None),
+        "slope": params[0] if params else None,
+        "intercept": params[1] if params else None,
+    }
+
+
+def project_readiness(
+    points: list[tuple[float, float]],
+    days_ahead: float,
+) -> float | None:
+    """Linearly extrapolate readiness `days_ahead` past the last snapshot.
+
+    `points` are (time_days, score) in time order. Returns the clamped projection,
+    or None with fewer than two points or no spread in time.
+    """
+    if len(points) < 2:
+        return None
+    xs = np.array([t for t, _ in points], dtype=float)
+    ys = np.array([s for _, s in points], dtype=float)
+    if xs.max() - xs.min() < 1e-9:
+        return None
+    slope, intercept = np.polyfit(xs, ys, 1)
+    projected = slope * (xs.max() + days_ahead) + intercept
+    return float(min(1.0, max(0.0, projected)))
 
 
 def save_snapshot(score: float, detail: dict) -> int:

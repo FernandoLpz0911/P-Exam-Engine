@@ -6,14 +6,13 @@ to the interaction and session tables so `train.py` can run immediately.
 from __future__ import annotations
 
 import random
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from engine.db.connection import get_connection
 from engine.tracing.concept_index import load as load_index
 
-
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
+SECONDS_PER_STEP = 3600  # spacing between synthetic steps; gives the DKT real lags
+STEP_DAYS = SECONDS_PER_STEP / 86400.0
 
 
 def seed_synthetic(
@@ -26,24 +25,28 @@ def seed_synthetic(
     """Insert synthetic interactions into the DB.
 
     Models a student whose accuracy per concept starts at `base_accuracy` and
-    increases by `improvement_rate` per step (capped at 0.95).
+    increases by `improvement_rate` per step (capped at 0.95). Steps are spaced
+    SECONDS_PER_STEP apart so the saved timestamps yield realistic recall lags.
 
     Returns total number of interactions inserted.
     """
     rng = random.Random(rng_seed)
     concept_index = load_index()
     concept_ids = sorted(concept_index.keys())
-    len(concept_ids)
 
-    # Per-concept skill: starts low, improves independently
+    base_time = datetime.now(timezone.utc)
+    step_counter = 0
+
+    def stamp() -> str:
+        return (base_time + timedelta(seconds=SECONDS_PER_STEP * step_counter)).isoformat()
+
     skill: dict[str, float] = {cid: base_accuracy for cid in concept_ids}
 
     total = 0
     with get_connection() as conn:
         for s in range(n_sessions):
-            started_at = _now_iso()
             cursor = conn.execute(
-                "INSERT INTO session (started_at) VALUES (?)", (started_at,)
+                "INSERT INTO session (started_at) VALUES (?)", (stamp(),)
             )
             session_id = cursor.lastrowid
 
@@ -52,7 +55,8 @@ def seed_synthetic(
                 p_correct = min(0.95, skill[cid])
                 is_correct = int(rng.random() < p_correct)
 
-                shown_at = _now_iso()
+                shown_at = stamp()
+                step_counter += 1
                 cursor = conn.execute(
                     """
                     INSERT INTO interaction
@@ -81,7 +85,7 @@ def seed_synthetic(
 
             conn.execute(
                 "UPDATE session SET ended_at = ? WHERE id = ?",
-                (_now_iso(), session_id),
+                (stamp(), session_id),
             )
 
     return total

@@ -14,6 +14,7 @@ from __future__ import annotations
 import torch
 
 from engine.tracing.concept_index import load as load_index
+from engine.tracing.dataset import Step, encode_history
 from engine.tracing.model import DKT
 from engine.tracing.train import _BEST_CHECKPOINT
 
@@ -28,6 +29,7 @@ def _load_model(device: torch.device) -> tuple[DKT, dict[str, int]] | None:
         hidden=ckpt["hidden"],
         layers=ckpt["layers"],
         dropout=ckpt.get("dropout", 0.2),
+        n_features=ckpt.get("n_features", 0),
     ).to(device)
     model.load_state_dict(ckpt["model_state"])
     model.eval()
@@ -35,11 +37,11 @@ def _load_model(device: torch.device) -> tuple[DKT, dict[str, int]] | None:
 
 
 def predict(
-    history: list[tuple[str, bool]],
+    history: list[tuple[str, bool, float]],
     device_str: str = "auto",
 ) -> dict[str, float] | None:
-    """Given a sequence of (concept_id, is_correct) history steps,
-    return {concept_id: P(correct)} for all concepts.
+    """Given a timed (concept_id, is_correct, time_days) history, return
+    {concept_id: P(correct)} for all concepts.
 
     Returns None if no checkpoint exists or history is empty.
     """
@@ -58,14 +60,15 @@ def predict(
     model, concept_index = result
     M = len(concept_index)
 
-    x = torch.zeros(1, len(history), 2 * M)
-    for t, (cid, correct) in enumerate(history):
-        idx = concept_index.get(cid)
-        if idx is None:
-            continue
-        hot = idx if correct else idx + M
-        x[0, t, hot] = 1.0
+    indexed: list[Step] = [
+        (concept_index[cid], int(correct), t)
+        for cid, correct, t in history
+        if cid in concept_index
+    ]
+    if not indexed:
+        return None
 
+    x = encode_history(indexed, M).unsqueeze(0)
     with torch.no_grad():
         preds = model(x.to(device))   # (1, T, M)
 
@@ -76,17 +79,24 @@ def predict(
 
 
 def dkt_is_active() -> bool:
-    """True when a trained checkpoint clears both the interaction-count and AUC gates."""
+    """True when a usable checkpoint exists and clears the activation gates.
+
+    The AUC gate always applies. A synthetic-pretrained checkpoint bypasses the
+    real-interaction-count gate (it already encodes a plausible learning curve);
+    a data-fitted checkpoint must clear DKT_MIN_INTERACTIONS first.
+    """
     from engine.config import DKT_MIN_AUC, DKT_MIN_INTERACTIONS
     from engine.db.dao import count_answered_interactions
 
-    if count_answered_interactions() < DKT_MIN_INTERACTIONS:
-        return False
     meta = checkpoint_meta()
     if meta is None:
         return False
     auc = meta.get("val_auc")
-    return auc is not None and auc >= DKT_MIN_AUC
+    if auc is None or auc < DKT_MIN_AUC:
+        return False
+    if meta.get("pretrained"):
+        return True
+    return count_answered_interactions() >= DKT_MIN_INTERACTIONS
 
 
 def checkpoint_meta() -> dict | None:
@@ -98,4 +108,5 @@ def checkpoint_meta() -> dict | None:
         "epoch": ckpt.get("epoch"),
         "val_auc": ckpt.get("val_auc"),
         "n_concepts": ckpt.get("n_concepts"),
+        "pretrained": ckpt.get("pretrained", False),
     }

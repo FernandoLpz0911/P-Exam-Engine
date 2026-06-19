@@ -12,14 +12,20 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 
 from fsrs import Card as FsrsCard
 from fsrs import Rating, Scheduler, State
 
-from engine.config import EARLY_REINFORCEMENT_REPS, TARGET_RETENTION
+from engine.config import EARLY_REINFORCEMENT_REPS
 from engine.db.connection import get_connection
+from engine.scheduler.retention import days_until_exam, target_retention
 
-_scheduler = Scheduler(desired_retention=TARGET_RETENTION)
+
+@lru_cache(maxsize=64)
+def _scheduler_for(desired_retention: float) -> Scheduler:
+    """One Scheduler per distinct retention level (cached — construction is reused)."""
+    return Scheduler(desired_retention=desired_retention)
 
 
 @dataclass
@@ -57,9 +63,14 @@ def get_or_create(concept_id: str) -> CardState:
 
 
 def apply_rating(card_state: CardState, rating: int) -> CardState:
-    """Run a py-fsrs review and return the updated card state (not yet persisted)."""
+    """Run a py-fsrs review and return the updated card state (not yet persisted).
+
+    The scheduler's target retention tracks days-to-exam, so the same rating
+    yields longer intervals when the exam is far and shorter ones as it nears.
+    """
+    scheduler = _scheduler_for(round(target_retention(days_until_exam()), 3))
     fsrs_card = _to_fsrs_card(card_state)
-    updated, _ = _scheduler.review_card(fsrs_card, Rating(rating))
+    updated, _ = scheduler.review_card(fsrs_card, Rating(rating))
     was_lapse = card_state.state == "review" and Rating(rating) == Rating.Again
     new_reps = card_state.reps + 1
 

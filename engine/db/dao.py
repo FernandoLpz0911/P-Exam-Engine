@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from engine.db.connection import get_connection
 
@@ -208,6 +208,33 @@ def get_interaction_history(
     ]
 
 
+def get_interaction_history_timed(
+    limit: int = 1000,
+) -> list[tuple[str, bool, float]]:
+    """Recent (concept_id, is_correct, time_days) for DKT, oldest first.
+
+    time_days is shown_at as days-since-epoch (falls back to sequence position
+    if the timestamp is missing), feeding the model's lag features.
+    """
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT concept_id, is_correct, shown_at FROM interaction
+            WHERE is_correct IS NOT NULL
+            ORDER BY id DESC LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+    history: list[tuple[str, bool, float]] = []
+    for position, row in enumerate(reversed(rows)):
+        try:
+            t = datetime.fromisoformat(row["shown_at"]).timestamp() / 86400.0
+        except (ValueError, TypeError):
+            t = float(position)
+        history.append((row["concept_id"], bool(row["is_correct"]), t))
+    return history
+
+
 def log_sample_exam(
     score: float,
     n_questions: int | None = None,
@@ -270,6 +297,25 @@ def get_journal_stats() -> dict:
     }
 
 
+def get_concept_accuracy(concept_id: str, window: int = 10) -> float | None:
+    """Recent fraction-correct for a concept over its last `window` answered items.
+
+    Returns None when the concept has no answered interactions yet.
+    """
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT is_correct FROM interaction
+            WHERE concept_id = ? AND is_correct IS NOT NULL
+            ORDER BY id DESC LIMIT ?
+            """,
+            (concept_id, window),
+        ).fetchall()
+    if not rows:
+        return None
+    return sum(r["is_correct"] for r in rows) / len(rows)
+
+
 def count_answered_interactions() -> int:
     """Return total answered interactions (for DKT gate check)."""
     with get_connection() as conn:
@@ -278,3 +324,81 @@ def count_answered_interactions() -> int:
             "WHERE is_correct IS NOT NULL"
         ).fetchone()
     return row["n"] if row else 0
+
+
+def count_answered_today() -> int:
+    """Answered interactions whose answered_at falls on today's UTC date."""
+    today = datetime.now(timezone.utc).date().isoformat()
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT COUNT(*) AS n FROM interaction "
+            "WHERE is_correct IS NOT NULL AND substr(answered_at, 1, 10) = ?",
+            (today,),
+        ).fetchone()
+    return row["n"] if row else 0
+
+
+def count_new_concepts_today() -> int:
+    """Concepts whose first-ever answered interaction happened today (UTC)."""
+    today = datetime.now(timezone.utc).date().isoformat()
+    with get_connection() as conn:
+        rows = conn.execute(
+            "SELECT concept_id, MIN(substr(answered_at, 1, 10)) AS first_day "
+            "FROM interaction WHERE is_correct IS NOT NULL "
+            "GROUP BY concept_id"
+        ).fetchall()
+    return sum(1 for r in rows if r["first_day"] == today)
+
+
+def get_study_streak() -> int:
+    """Consecutive days (UTC) ending today/yesterday with >=1 answered item.
+
+    Counting yesterday as a valid anchor means a streak is not reported as broken
+    earlier in the day before the first review.
+    """
+    with get_connection() as conn:
+        rows = conn.execute(
+            "SELECT DISTINCT substr(answered_at, 1, 10) AS day FROM interaction "
+            "WHERE is_correct IS NOT NULL AND answered_at IS NOT NULL"
+        ).fetchall()
+    days = {r["day"] for r in rows if r["day"]}
+    if not days:
+        return 0
+
+    cursor = datetime.now(timezone.utc).date()
+    if cursor.isoformat() not in days:
+        cursor -= timedelta(days=1)
+        if cursor.isoformat() not in days:
+            return 0
+
+    streak = 0
+    while cursor.isoformat() in days:
+        streak += 1
+        cursor -= timedelta(days=1)
+    return streak
+
+
+def get_recent_mistakes(limit: int = 100) -> list[dict]:
+    """Recent wrong answers with the detail needed to re-derive a misconception tag."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, concept_id, problem_kind, params_json,
+                   correct_answer, user_answer
+            FROM interaction
+            WHERE is_correct = 0
+            ORDER BY id DESC LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+    return [
+        {
+            "item_id": r["id"],
+            "concept_id": r["concept_id"],
+            "problem_kind": r["problem_kind"],
+            "params": json.loads(r["params_json"]),
+            "correct_answer": r["correct_answer"],
+            "user_answer": r["user_answer"],
+        }
+        for r in rows
+    ]

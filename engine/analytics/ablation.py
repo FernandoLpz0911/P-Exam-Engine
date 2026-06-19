@@ -20,6 +20,8 @@ import torch
 
 from engine.analytics.readiness import compute_readiness
 from engine.db.dao import Concept
+from engine.tracing.dataset import Step, encode_history
+from engine.tracing.synthetic import STEP_DAYS
 
 
 def _fresh_skill(concept_ids: list[str], base: float) -> dict[str, float]:
@@ -43,16 +45,12 @@ def _dkt_score(
 
 def _dkt_predict_batch(
     model: torch.nn.Module,
-    history: list[tuple[int, int]],  # (concept_idx, is_correct)
+    history: list[Step],  # (concept_idx, is_correct, time_days)
     n_concepts: int,
     device: torch.device,
 ) -> dict[int, float]:
     """Run one forward pass on history; return {concept_idx: P(correct)}."""
-    T = len(history)
-    x = torch.zeros(1, T, 2 * n_concepts)
-    for t, (c_idx, correct) in enumerate(history):
-        hot = c_idx if correct else c_idx + n_concepts
-        x[0, t, hot] = 1.0
+    x = encode_history(history, n_concepts).unsqueeze(0)
     with torch.no_grad():
         preds = model(x.to(device))   # (1, T, M)
     last = preds[0, -1, :].cpu()
@@ -80,7 +78,7 @@ def _simulate(
 
     skill = _fresh_skill(concept_ids, base_accuracy)
     reps: dict[str, int] = {cid: 0 for cid in concept_ids}
-    history_idx: list[tuple[int, int]] = []   # (concept_idx, is_correct)
+    history_idx: list[Step] = []   # (concept_idx, is_correct, time_days)
     log: list[dict] = []
 
     p_correct_cache: dict[str, float] = {}   # recomputed every step for DKT
@@ -97,7 +95,7 @@ def _simulate(
         p = min(0.95, skill[cid])
         is_correct = int(rng.random() < p)
 
-        history_idx.append((c_idx, is_correct))
+        history_idx.append((c_idx, is_correct, step * STEP_DAYS))
         reps[cid] += 1
         skill[cid] = min(0.95, skill[cid] + improvement_rate)
 
@@ -113,7 +111,7 @@ def _simulate(
     return log
 
 
-def _warmup_and_train(
+def warmup_and_train(
     concept_index: dict[str, int],
     n_warmup_sessions: int,
     n_warmup_steps: int,
@@ -190,7 +188,12 @@ def _load_checkpoint(
     if not path.exists():
         return None
     ckpt = torch.load(path, map_location=device, weights_only=True)
-    model = DKT(n_concepts, hidden=ckpt["hidden"], layers=ckpt["layers"]).to(device)
+    model = DKT(
+        n_concepts,
+        hidden=ckpt["hidden"],
+        layers=ckpt["layers"],
+        n_features=ckpt.get("n_features", 0),
+    ).to(device)
     model.load_state_dict(ckpt["model_state"])
     model.eval()
     return model
@@ -212,7 +215,7 @@ def run_ablation(
     concept_index = load_index()
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-    concepts, model, n_warmup, trained_auc = _warmup_and_train(
+    concepts, model, n_warmup, trained_auc = warmup_and_train(
         concept_index, n_warmup_sessions, n_warmup_steps, n_epochs, hidden, seed, device
     )
 

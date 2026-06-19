@@ -1,7 +1,6 @@
 """Phase 7 tests — readiness model, charts, journal."""
 from __future__ import annotations
 
-import pytest
 from fastapi.testclient import TestClient
 
 from engine.main import app
@@ -13,33 +12,34 @@ client = TestClient(app)
 
 class TestReadinessFormula:
     def test_cold_start_is_low(self, seeded_db):
-        from engine.db import dao
         from engine.analytics.readiness import compute_readiness
+        from engine.db import dao
         concepts = dao.get_all_concepts()
         score, _ = compute_readiness(concepts, None)
         # all concepts at FSRS cold-start prior (0.3) → score should be ~0.3
         assert 0.0 <= score <= 0.5
 
     def test_perfect_p_correct_gives_high_score(self, seeded_db):
-        from engine.db import dao
         from engine.analytics.readiness import compute_readiness
+        from engine.db import dao
         concepts = dao.get_all_concepts()
         p_correct = {c.id: 1.0 for c in concepts}
         score, _ = compute_readiness(concepts, p_correct)
         assert score > 0.95
 
     def test_zero_p_correct_gives_zero(self, seeded_db):
-        from engine.db import dao
         from engine.analytics.readiness import compute_readiness
+        from engine.db import dao
         concepts = dao.get_all_concepts()
         p_correct = {c.id: 0.0 for c in concepts}
         score, _ = compute_readiness(concepts, p_correct)
         assert score == 0.0
 
     def test_score_in_unit_interval(self, seeded_db):
-        from engine.db import dao
-        from engine.analytics.readiness import compute_readiness
         import random
+
+        from engine.analytics.readiness import compute_readiness
+        from engine.db import dao
         rng = random.Random(42)
         concepts = dao.get_all_concepts()
         p_correct = {c.id: rng.random() for c in concepts}
@@ -47,8 +47,8 @@ class TestReadinessFormula:
         assert 0.0 <= score <= 1.0
 
     def test_detail_has_all_categories(self, seeded_db):
-        from engine.db import dao
         from engine.analytics.readiness import compute_readiness
+        from engine.db import dao
         concepts = dao.get_all_concepts()
         _, detail = compute_readiness(concepts, None)
         cats = {c.category for c in concepts}
@@ -56,8 +56,8 @@ class TestReadinessFormula:
             assert cat in detail
 
     def test_detail_concept_list_nonempty(self, seeded_db):
-        from engine.db import dao
         from engine.analytics.readiness import compute_readiness
+        from engine.db import dao
         concepts = dao.get_all_concepts()
         _, detail = compute_readiness(concepts, None)
         for cat_data in detail.values():
@@ -68,14 +68,14 @@ class TestReadinessFormula:
 
 class TestSnapshots:
     def test_save_and_retrieve(self, seeded_db):
-        from engine.analytics.readiness import save_snapshot, get_snapshots
+        from engine.analytics.readiness import get_snapshots, save_snapshot
         save_snapshot(0.55, {"general": {"score": 0.55}})
         snaps = get_snapshots()
         assert len(snaps) >= 1
         assert snaps[-1]["score"] == 0.55
 
     def test_multiple_snapshots_ordered(self, seeded_db):
-        from engine.analytics.readiness import save_snapshot, get_snapshots
+        from engine.analytics.readiness import get_snapshots, save_snapshot
         for s in [0.3, 0.5, 0.7]:
             save_snapshot(s, {})
         snaps = get_snapshots()
@@ -136,7 +136,7 @@ class TestJournal:
         assert stats["accuracy"] == 0.0
 
     def test_log_sample_exam(self, seeded_db):
-        from engine.db.dao import log_sample_exam, get_sample_exams
+        from engine.db.dao import get_sample_exams, log_sample_exam
         row_id = log_sample_exam(score=0.68, n_questions=30, predicted=0.60)
         assert isinstance(row_id, int)
         exams = get_sample_exams()
@@ -146,8 +146,8 @@ class TestJournal:
         assert exam["predicted"] == 0.60
 
     def test_journal_stats_after_interactions(self, seeded_db):
-        from engine.tracing.synthetic import seed_synthetic
         from engine.db.dao import get_journal_stats
+        from engine.tracing.synthetic import seed_synthetic
         seed_synthetic(n_sessions=3, steps_per_session=10)
         stats = get_journal_stats()
         assert stats["total_answered"] == 30

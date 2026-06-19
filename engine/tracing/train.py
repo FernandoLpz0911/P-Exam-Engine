@@ -10,6 +10,7 @@ from sklearn.metrics import roc_auc_score
 
 from engine.tracing.concept_index import load as load_index
 from engine.tracing.dataset import DKTBatch, build_batches, load_sequences, train_val_split
+from engine.tracing.features import N_DKT_FEATURES
 from engine.tracing.model import DKT
 
 CHECKPOINT_DIR = Path(__file__).parent / "checkpoints"
@@ -101,7 +102,9 @@ def train(
     train_batches = build_batches(train_seqs, M, batch_size, shuffle=True)
     val_batches = build_batches(val_seqs, M, batch_size, shuffle=False)
 
-    model = DKT(M, hidden=hidden, layers=layers, dropout=dropout).to(device)
+    model = DKT(
+        M, hidden=hidden, layers=layers, dropout=dropout, n_features=N_DKT_FEATURES
+    ).to(device)
     optimizer = torch.optim.Adam(model.parameters(), lr=lr)
 
     best_auc = -1.0
@@ -146,6 +149,7 @@ def train(
                     "hidden": hidden,
                     "layers": layers,
                     "dropout": dropout,
+                    "n_features": N_DKT_FEATURES,
                     "model_state": model.state_dict(),
                 },
                 _BEST_CHECKPOINT,

@@ -1,10 +1,6 @@
 """Phase 5 tests — DKT knowledge tracing pipeline."""
 from __future__ import annotations
 
-import math
-from pathlib import Path
-
-import pytest
 import torch
 from fastapi.testclient import TestClient
 
@@ -16,14 +12,15 @@ from engine.tracing.dataset import (
     load_sequences,
     train_val_split,
 )
+from engine.tracing.features import N_DKT_FEATURES
 from engine.tracing.model import DKT
 
 client = TestClient(app)
 
 M = len(load_index())  # 44
+WIDTH = 2 * M + N_DKT_FEATURES  # DKT input width per step (one-hot + time features)
 
 
-# ── P5.2 — model shape ───────────────────────────────────────────────────────
 
 class TestDKTModel:
     def test_output_shape(self):
@@ -48,21 +45,20 @@ class TestDKTModel:
         assert torch.allclose(out1, out2)
 
 
-# ── P5.1 — dataset encoding ───────────────────────────────────────────────────
 
 class TestDataset:
     def test_encode_sequence_shapes(self):
-        seq = [(0, 1), (1, 0), (2, 1), (3, 1)]
+        seq = [(0, 1, 0.0), (1, 0, 1.0), (2, 1, 2.0), (3, 1, 3.0)]
         x, target, t_idx = encode_sequence(seq, M)
         T = len(seq) - 1
-        assert x.shape == (T, 2 * M)
+        assert x.shape == (T, WIDTH)
         assert target.shape == (T,)
         assert t_idx.shape == (T,)
 
     def test_encode_correct_hot(self):
-        seq = [(5, 1), (10, 0)]
+        seq = [(5, 1, 0.0), (10, 0, 1.0)]
         x, target, t_idx = encode_sequence(seq, M)
-        # step 0 input: concept 5 correct → index 5
+        # step 0 input: concept 5 correct → index 5; first sight → time features 0
         assert x[0, 5].item() == 1.0
         assert x[0].sum().item() == 1.0
         # target: next step is_correct = 0
@@ -70,13 +66,13 @@ class TestDataset:
         assert t_idx[0].item() == 10
 
     def test_encode_incorrect_hot(self):
-        seq = [(3, 0), (7, 1)]
+        seq = [(3, 0, 0.0), (7, 1, 1.0)]
         x, _, _ = encode_sequence(seq, M)
         # step 0 input: concept 3 incorrect → index 3 + M
         assert x[0, 3 + M].item() == 1.0
 
     def test_train_val_split_no_leakage(self):
-        seqs = [[(i % M, i % 2)] * 4 for i in range(20)]
+        seqs = [[(i % M, i % 2, 0.0)] * 4 for i in range(20)]
         train_s, val_s = train_val_split(seqs, val_frac=0.2, seed=0)
         train_set = set(id(s) for s in train_s)
         val_set = set(id(s) for s in val_s)
@@ -85,7 +81,7 @@ class TestDataset:
 
     def test_build_batches_mask(self):
         # two sequences of different length
-        seqs = [[(0, 1), (1, 0), (2, 1)], [(3, 0), (4, 1)]]
+        seqs = [[(0, 1, 0.0), (1, 0, 1.0), (2, 1, 2.0)], [(3, 0, 0.0), (4, 1, 1.0)]]
         batches = build_batches(seqs, M, batch_size=4, shuffle=False)
         assert len(batches) == 1
         batch = batches[0]
@@ -95,7 +91,6 @@ class TestDataset:
         assert batch.mask[1].sum().item() == 1
 
 
-# ── P5.3 — training pipeline ──────────────────────────────────────────────────
 
 class TestTrainPipeline:
     def test_train_with_synthetic(self, seeded_db):
@@ -133,11 +128,11 @@ class TestTrainPipeline:
         assert ckpt["n_concepts"] == M
 
 
-# ── P5.4 — inference ─────────────────────────────────────────────────────────
 
 class TestInference:
     def test_predict_returns_all_concepts(self, seeded_db, tmp_path, monkeypatch):
-        from engine.tracing import train as train_mod, infer as infer_mod
+        from engine.tracing import infer as infer_mod
+        from engine.tracing import train as train_mod
         ckpt_dir = tmp_path / "checkpoints"
         ckpt_dir.mkdir()
         best = ckpt_dir / "dkt_best.pt"
@@ -152,7 +147,7 @@ class TestInference:
 
         from engine.tracing.infer import predict
         idx = load_index()
-        history = [(cid, True) for cid in list(idx.keys())[:5]]
+        history = [(cid, True, float(i)) for i, cid in enumerate(list(idx.keys())[:5])]
         preds = predict(history)
         assert preds is not None
         assert len(preds) == M
@@ -163,14 +158,13 @@ class TestInference:
         from engine.tracing import infer as infer_mod
         monkeypatch.setattr(infer_mod, "_BEST_CHECKPOINT", tmp_path / "none.pt")
         from engine.tracing.infer import predict
-        assert predict([("uv.exponential", True)]) is None
+        assert predict([("uv.exponential", True, 0.0)]) is None
 
     def test_predict_empty_history_returns_none(self):
         from engine.tracing.infer import predict
         assert predict([]) is None
 
 
-# ── P5.5 — /train endpoint ────────────────────────────────────────────────────
 
 class TestTrainEndpoint:
     def test_train_endpoint_not_enough_data(self, seeded_db):
@@ -191,7 +185,6 @@ class TestTrainEndpoint:
         assert "dkt_active" in data
 
 
-# ── P5.6 — /dkt/status endpoint ──────────────────────────────────────────────
 
 class TestDKTStatus:
     def test_status_below_gate(self, seeded_db):
@@ -213,7 +206,6 @@ class TestDKTStatus:
             assert "reps" in s
 
 
-# ── P5.7 — synthetic data ────────────────────────────────────────────────────
 
 class TestSyntheticData:
     def test_seed_inserts_correct_count(self, seeded_db):
@@ -228,6 +220,7 @@ class TestSyntheticData:
         assert len(seqs) >= 1
         for s in seqs:
             assert len(s) >= 2
-            for idx, correct in s:
+            for idx, correct, t in s:
                 assert 0 <= idx < M
                 assert correct in (0, 1)
+                assert isinstance(t, float)
