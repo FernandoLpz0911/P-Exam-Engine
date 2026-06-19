@@ -1,17 +1,27 @@
 """SQLite connection factory and schema initialisation."""
 import os
 import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 SCHEMA_PATH = Path(__file__).parent / "schema.sql"
 
 
-def get_connection() -> sqlite3.Connection:
-    """Return an open connection with row_factory and foreign-key enforcement."""
+@contextmanager
+def get_connection() -> Iterator[sqlite3.Connection]:
+    """Yield a connection that commits on success, rolls back on error, then closes.
+
+    Row factory and foreign-key enforcement are configured before yielding.
+    """
     conn = sqlite3.connect(_db_path())
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
-    return conn
+    try:
+        with conn:
+            yield conn
+    finally:
+        conn.close()
 
 
 def init_db() -> None:
