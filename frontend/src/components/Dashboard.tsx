@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
-import type { CardState, DKTStatus, JournalStats, ReadinessOut, TimingEntry, TrainOut } from '../types'
+import type { CardState, DKTStatus, ExamStatus, JournalStats, MistakesOut, ReadinessOut, TimingEntry, TrainOut } from '../types'
 import './Dashboard.css'
 
 function stateTag(state: string) {
@@ -70,22 +70,28 @@ export default function Dashboard() {
   const [examNotes, setExamNotes] = useState('')
   const [examSubmitting, setExamSubmitting] = useState(false)
   const [chartTs, setChartTs] = useState(Date.now())
+  const [exam, setExam] = useState<ExamStatus | null>(null)
+  const [mistakes, setMistakes] = useState<MistakesOut | null>(null)
 
   const refresh = async () => {
     setLoading(true)
     try {
-      const [{ states: s }, d, r, j, t] = await Promise.all([
+      const [{ states: s }, d, r, j, t, e, m] = await Promise.all([
         api.getState(),
         api.getDKTStatus(),
         api.getReadiness(false),
         api.getJournal(),
         api.getTiming(),
+        api.getExamStatus(),
+        api.getMistakes(),
       ])
       setStates(s)
       setDkt(d)
       setReadiness(r)
       setJournal(j.stats)
       setTiming(t)
+      setExam(e)
+      setMistakes(m)
     } finally {
       setLoading(false)
     }
@@ -139,6 +145,27 @@ export default function Dashboard() {
 
   return (
     <div className="db-wrap">
+      {exam && (
+        <section className="db-card db-exam">
+          {exam.exam_date ? (
+            <div className="db-exam-row">
+              <div className="db-exam-count">
+                <span className="db-exam-days">{exam.days_until_exam}</span>
+                <span className="db-exam-label">days to exam · {exam.exam_date}</span>
+              </div>
+              <div className={`db-exam-track ${exam.on_track ? 'on' : 'off'}`}>
+                {exam.projected_readiness !== null
+                  ? `Projected ${Math.round(exam.projected_readiness * 100)}% vs ${Math.round(exam.pass_readiness * 100)}% target — ${exam.on_track ? 'on track ✓' : 'behind — push harder'}`
+                  : 'Take a few sessions to project readiness'}
+              </div>
+            </div>
+          ) : (
+            <div className="db-exam-hint">
+              Set <code>EXAM_DATE</code> (yyyy-mm-dd) to enable the countdown and readiness projection.
+            </div>
+          )}
+        </section>
+      )}
       <div className="db-top-row">
         <section className="db-card db-gauge-card">
           <h2 className="db-heading">Readiness</h2>
@@ -308,6 +335,26 @@ export default function Dashboard() {
                 })}
               </tbody>
             </table>
+          </div>
+        </section>
+      )}
+
+      {mistakes && mistakes.total > 0 && (
+        <section className="db-section">
+          <h2 className="db-heading">
+            Error Patterns <span className="db-heading-sub">{mistakes.total} recent misses</span>
+          </h2>
+          <div className="db-mistakes">
+            {mistakes.groups.map((g) => (
+              <div key={g.tag} className="db-mistake">
+                <div className="db-mistake-head">
+                  <span className="db-mistake-tag">{g.tag}</span>
+                  <span className="db-mistake-count">{g.count}×</span>
+                </div>
+                <p className="db-mistake-note">{g.note}</p>
+                <div className="db-mistake-concepts">{g.concepts.join(', ')}</div>
+              </div>
+            ))}
           </div>
         </section>
       )}

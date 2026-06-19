@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import katex from 'katex'
 import { api } from '../api'
-import type { AnswerOut, NextOut } from '../types'
+import type { AnswerOut, NextOut, TodayPlan } from '../types'
 import './StudySession.css'
+
+const SELECTION_REASON: Record<string, string> = {
+  new: '🌱 New concept',
+  review: '🔄 Due for review',
+  retry: '↩️ Retry — recent miss',
+}
 
 /** Render KaTeX math in text. Display ($$) runs before inline ($) to avoid partial matches. */
 function renderMath(text: string): string {
@@ -99,6 +105,7 @@ export default function StudySession() {
   const [coldCorrectAnswer, setColdCorrectAnswer] = useState<string | null>(null)
   const [hintSteps, setHintSteps] = useState<string[]>([])
   const [hintsShown, setHintsShown] = useState(0)
+  const [plan, setPlan] = useState<TodayPlan | null>(null)
   const shownAt = useRef<number>(Date.now())
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const sessionClosedRef = useRef(false)
@@ -160,6 +167,10 @@ export default function StudySession() {
         setPhase('error')
       })
   }, [loadNext])
+
+  useEffect(() => {
+    api.getTodayPlan().then(setPlan).catch(() => {})
+  }, [phase])
 
   const handleChoice = (choice: string) => {
     if (phase !== 'question') return
@@ -400,8 +411,19 @@ export default function StudySession() {
 
   return (
     <div className="ss-wrap">
+      {plan && (
+        <div className="ss-plan">
+          <span className="ss-plan-streak">🔥 {plan.streak_days}d</span>
+          <span>{plan.due_now} due</span>
+          <span>{plan.answered_today} done today</span>
+          <span>{plan.new_budget_remaining} new left</span>
+        </div>
+      )}
       <div className="ss-meta">
         <span className="ss-concept">{problem.concept_name}</span>
+        {problem.selection_reason && SELECTION_REASON[problem.selection_reason] && (
+          <span className="ss-reason">{SELECTION_REASON[problem.selection_reason]}</span>
+        )}
         {phase === 'question' && (
           <span className={timerCls}>{timerStr}</span>
         )}

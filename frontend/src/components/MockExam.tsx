@@ -102,6 +102,34 @@ export default function MockExam() {
 
   useEffect(() => () => stopTimer(), [])
 
+  // Keyboard: A–D / 1–4 pick a choice, ← → navigate, F flags the current question
+  useEffect(() => {
+    if (phase !== 'exam') return
+    const onKey = (e: KeyboardEvent) => {
+      const prob = problems[currentIdx]
+      if (!prob) return
+      const letter = ['a', 'b', 'c', 'd'].indexOf(e.key.toLowerCase())
+      const digit = ['1', '2', '3', '4'].indexOf(e.key)
+      const pick = letter !== -1 ? letter : digit
+      if (pick !== -1 && pick < prob.choices.length) {
+        setAnswers(prev => ({ ...prev, [prob.item_id]: prob.choices[pick] }))
+        return
+      }
+      if (e.key === 'ArrowRight') setCurrentIdx(i => Math.min(problems.length - 1, i + 1))
+      if (e.key === 'ArrowLeft') setCurrentIdx(i => Math.max(0, i - 1))
+      if (e.key.toLowerCase() === 'f') {
+        setFlagged(prev => {
+          const next = new Set(prev)
+          if (next.has(prob.item_id)) next.delete(prob.item_id)
+          else next.add(prob.item_id)
+          return next
+        })
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [phase, currentIdx, problems])
+
   const toggleFlag = (itemId: number) => {
     setFlagged(prev => {
       const next = new Set(prev)
@@ -304,6 +332,7 @@ export default function MockExam() {
         >
           Next →
         </button>
+        <span className="me-kbd-hint">A–D pick · ← → navigate · F flag</span>
       </div>
     </div>
   )

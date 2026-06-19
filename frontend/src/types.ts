@@ -6,6 +6,37 @@ export interface NextOut {
   choices: string[] | null
   message: string | null
   is_new_concept: boolean | null
+  selection_reason: string | null
+}
+
+export interface ExamStatus {
+  exam_date: string | null
+  days_until_exam: number | null
+  current_readiness: number | null
+  projected_readiness: number | null
+  pass_readiness: number
+  on_track: boolean
+}
+
+export interface TodayPlan {
+  due_now: number
+  new_available: number
+  new_introduced_today: number
+  new_budget_remaining: number
+  answered_today: number
+  streak_days: number
+}
+
+export interface MistakeGroup {
+  tag: string
+  note: string
+  count: number
+  concepts: string[]
+}
+
+export interface MistakesOut {
+  groups: MistakeGroup[]
+  total: number
 }
 
 export interface AnswerOut {

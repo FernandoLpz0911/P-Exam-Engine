@@ -304,3 +304,51 @@
   background: var(--muted);
   opacity: 0.4;
 }
+.db-exam-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.db-exam-days {
+  font-size: 32px;
+  font-weight: 800;
+  color: var(--text);
+}
+.db-exam-label {
+  margin-left: 8px;
+  color: var(--muted);
+}
+.db-exam-track {
+  font-weight: 600;
+}
+.db-exam-track.on { color: var(--green); }
+.db-exam-track.off { color: var(--yellow); }
+.db-exam-hint { color: var(--muted); }
+.db-mistakes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+.db-mistake {
+  background: var(--surface2);
+  border-radius: 8px;
+  padding: 12px;
+}
+.db-mistake-head {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 700;
+}
+.db-mistake-tag { color: var(--text); }
+.db-mistake-count { color: var(--red); }
+.db-mistake-note {
+  font-size: 13px;
+  color: var(--text);
+  margin: 6px 0;
+}
+.db-mistake-concepts {
+  font-size: 11px;
+  color: var(--muted);
+}
