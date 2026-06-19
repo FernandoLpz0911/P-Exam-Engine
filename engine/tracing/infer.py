@@ -69,8 +69,7 @@ def predict(
     with torch.no_grad():
         preds = model(x.to(device))   # (1, T, M)
 
-    # Use the last timestep's output
-    last = preds[0, -1, :].cpu()     # (M,)
+    last = preds[0, -1, :].cpu()     # (M,) — newest timestep holds current mastery
 
     idx_to_cid = {v: k for k, v in concept_index.items()}
     return {idx_to_cid[i]: float(last[i]) for i in range(M)}

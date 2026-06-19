@@ -86,7 +86,6 @@ def _simulate(
     p_correct_cache: dict[str, float] = {}   # recomputed every step for DKT
 
     for step in range(n_steps):
-        # Select concept
         if policy == "fsrs" or model is None:
             concept = max(concepts, key=lambda c: _fsrs_score(c, reps))
         else:
@@ -95,26 +94,106 @@ def _simulate(
         cid = concept.id
         c_idx = concept_index.get(cid, 0)
 
-        # Simulate student response
         p = min(0.95, skill[cid])
         is_correct = int(rng.random() < p)
 
-        # Update
         history_idx.append((c_idx, is_correct))
         reps[cid] += 1
         skill[cid] = min(0.95, skill[cid] + improvement_rate)
 
-        # DKT prediction update every 5 steps (speed vs freshness tradeoff)
+        # Refresh DKT predictions only every 5 steps: forward passes dominate runtime.
         if policy == "dkt" and model is not None and (step % 5 == 0 or step == 0):
             idx_preds = _dkt_predict_batch(model, history_idx[-200:], M, device)
             p_correct_cache = {idx_to_cid[i]: v for i, v in idx_preds.items()}
 
-        # Compute readiness using current skill as P(correct) oracle
+        # Current skill doubles as the P(correct) oracle for the readiness metric.
         readiness, _ = compute_readiness(concepts, skill)
         log.append({"step": step + 1, "readiness": readiness, "concept_id": cid})
 
     return log
 
+
+def _warmup_and_train(
+    concept_index: dict[str, int],
+    n_warmup_sessions: int,
+    n_warmup_steps: int,
+    n_epochs: int,
+    hidden: int,
+    seed: int,
+    device: torch.device,
+) -> tuple[list[Concept], torch.nn.Module | None, int, float]:
+    """Seed synthetic interactions, train DKT, and load the best checkpoint.
+
+    DB and checkpoint state live entirely under a TemporaryDirectory, so the real
+    app.db and checkpoints stay untouched. Returns the concepts loaded from the
+    temp DB, the trained model (None if no checkpoint), the interaction count, and
+    the validation AUC.
+    """
+    import engine.tracing.train as train_mod
+    from engine.db.connection import init_db
+    from engine.db.dao import get_all_concepts
+    from engine.db.seed import load as seed_load
+    from engine.tracing.synthetic import seed_synthetic
+    from engine.tracing.train import train as dkt_train
+
+    with tempfile.TemporaryDirectory() as tmp:
+        ckpt_dir = Path(tmp) / "checkpoints"
+        ckpt_dir.mkdir()
+
+        previous_db = os.environ.get("DB_PATH")
+        os.environ["DB_PATH"] = str(Path(tmp) / "warmup.db")
+        try:
+            init_db()
+            seed_load(Path("data/concept_graph.seed.json"))
+            concepts = get_all_concepts()
+            n_warmup = seed_synthetic(
+                n_sessions=n_warmup_sessions,
+                steps_per_session=n_warmup_steps,
+                rng_seed=seed,
+            )
+
+            previous_paths = (
+                train_mod.CHECKPOINT_DIR,
+                train_mod._BEST_CHECKPOINT,
+                train_mod._TRAIN_LOG,
+            )
+            train_mod.CHECKPOINT_DIR = ckpt_dir
+            train_mod._BEST_CHECKPOINT = ckpt_dir / "dkt_best.pt"
+            train_mod._TRAIN_LOG = ckpt_dir / "log.jsonl"
+            try:
+                result = dkt_train(n_epochs=n_epochs, hidden=hidden, seed=seed)
+                trained_auc = result.get("val_auc", float("nan"))
+                model = _load_checkpoint(
+                    train_mod._BEST_CHECKPOINT, len(concept_index), device
+                )
+            finally:
+                (
+                    train_mod.CHECKPOINT_DIR,
+                    train_mod._BEST_CHECKPOINT,
+                    train_mod._TRAIN_LOG,
+                ) = previous_paths
+        finally:
+            if previous_db is None:
+                os.environ.pop("DB_PATH", None)
+            else:
+                os.environ["DB_PATH"] = previous_db
+
+    return concepts, model, n_warmup, trained_auc
+
+
+def _load_checkpoint(
+    path: Path, n_concepts: int, device: torch.device
+) -> torch.nn.Module | None:
+    """Load a trained DKT from a checkpoint, or None if the file is absent."""
+    from engine.tracing.model import DKT
+
+    if not path.exists():
+        return None
+    ckpt = torch.load(path, map_location=device, weights_only=True)
+    model = DKT(n_concepts, hidden=ckpt["hidden"], layers=ckpt["layers"]).to(device)
+    model.load_state_dict(ckpt["model_state"])
+    model.eval()
+    return model
 
 
 def run_ablation(
@@ -128,73 +207,16 @@ def run_ablation(
     seed: int = 42,
 ) -> dict:
     """Run the full ablation. Returns {fsrs_only, dkt_hybrid, n_warmup_interactions}."""
-    from engine.db.connection import init_db
-    from engine.db.dao import get_all_concepts
     from engine.tracing.concept_index import load as load_index
-    from engine.tracing.model import DKT
-    from engine.tracing.train import train as dkt_train
 
     concept_index = load_index()
-    concepts: list[Concept] = []  # filled below inside env
-
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    random.Random(seed)
 
-    with tempfile.TemporaryDirectory() as tmp:
-        db_path = str(Path(tmp) / "warmup.db")
-        ckpt_dir = Path(tmp) / "checkpoints"
-        ckpt_dir.mkdir()
+    concepts, model, n_warmup, trained_auc = _warmup_and_train(
+        concept_index, n_warmup_sessions, n_warmup_steps, n_epochs, hidden, seed, device
+    )
 
-        # --- warmup: seed synthetic data into temp DB ---
-        old_db = os.environ.get("DB_PATH")
-        os.environ["DB_PATH"] = db_path
-        try:
-            init_db()
-            from engine.db.seed import load as seed_load
-            seed_load(Path("data/concept_graph.seed.json"))
-            concepts = get_all_concepts()
-
-            from engine.tracing.synthetic import seed_synthetic
-            n_warmup = seed_synthetic(
-                n_sessions=n_warmup_sessions,
-                steps_per_session=n_warmup_steps,
-                rng_seed=seed,
-            )
-
-            # --- train DKT on warmup data ---
-            import engine.tracing.train as train_mod
-            old_ckpt_dir = train_mod.CHECKPOINT_DIR
-            old_best = train_mod._BEST_CHECKPOINT
-            old_log = train_mod._TRAIN_LOG
-            train_mod.CHECKPOINT_DIR = ckpt_dir
-            train_mod._BEST_CHECKPOINT = ckpt_dir / "dkt_best.pt"
-            train_mod._TRAIN_LOG = ckpt_dir / "log.jsonl"
-            try:
-                result = dkt_train(n_epochs=n_epochs, hidden=hidden, seed=seed)
-                ckpt_path = train_mod._BEST_CHECKPOINT
-                trained_auc = result.get("val_auc", float("nan"))
-
-                # load model weights
-                model: torch.nn.Module | None = None
-                if ckpt_path.exists():
-                    ckpt = torch.load(ckpt_path, map_location=device, weights_only=True)
-                    M = len(concept_index)
-                    dkt = DKT(M, hidden=ckpt["hidden"], layers=ckpt["layers"]).to(device)
-                    dkt.load_state_dict(ckpt["model_state"])
-                    dkt.eval()
-                    model = dkt
-            finally:
-                train_mod.CHECKPOINT_DIR = old_ckpt_dir
-                train_mod._BEST_CHECKPOINT = old_best
-                train_mod._TRAIN_LOG = old_log
-
-        finally:
-            if old_db is None:
-                os.environ.pop("DB_PATH", None)
-            else:
-                os.environ["DB_PATH"] = old_db
-
-    # --- run simulations (pure Python, no DB) ---
+    # Both policies seed from seed + 1 so they face an identically "lucky" student.
     fsrs_log = _simulate(
         "fsrs", concepts, None, concept_index,
         n_trial_steps, random.Random(seed + 1),
@@ -202,7 +224,7 @@ def run_ablation(
     )
     dkt_log = _simulate(
         "dkt", concepts, model, concept_index,
-        n_trial_steps, random.Random(seed + 1),   # same RNG seed → same student luck
+        n_trial_steps, random.Random(seed + 1),
         base_accuracy, improvement_rate, device,
     )
 

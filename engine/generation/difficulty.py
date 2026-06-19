@@ -8,8 +8,7 @@ Reps thresholds are in engine.config. Unknown (kind, ask) pairs default to tier 
 """
 from __future__ import annotations
 
-ASK_DIFFICULTY: dict[tuple[str, str], int] = {
-    # ── General Probability ───────────────────────────────────────────────────
+_GENERAL_PROBABILITY: dict[tuple[str, str], int] = {
     ("set_inclusion_exclusion", "union_prob"): 1,
     ("set_inclusion_exclusion", "complement_prob"): 1,
     ("addition_rule", "union_prob"): 1,
@@ -24,7 +23,9 @@ ASK_DIFFICULTY: dict[tuple[str, str], int] = {
     ("independence", "joint_indep"): 2,
     ("counting_prob", "draw_prob"): 1,
     ("counting_prob", "arrangement_prob"): 2,
-    # ── Univariate basics ─────────────────────────────────────────────────────
+}
+
+_UNIVARIATE_BASICS: dict[tuple[str, str], int] = {
     ("density_basics", "normalize_constant"): 1,
     ("density_basics", "prob_interval"): 1,
     ("density_basics", "cdf_from_pdf"): 2,
@@ -40,7 +41,9 @@ ASK_DIFFICULTY: dict[tuple[str, str], int] = {
     ("transformation_univariate", "pdf_of_transform"): 3,
     ("percentile", "median"): 1,
     ("percentile", "percentile"): 2,
-    # ── Discrete distributions ────────────────────────────────────────────────
+}
+
+_DISCRETE_DISTRIBUTIONS: dict[tuple[str, str], int] = {
     ("bernoulli", "mean"): 1,
     ("bernoulli", "variance"): 1,
     ("binomial", "mean"): 1,
@@ -64,7 +67,9 @@ ASK_DIFFICULTY: dict[tuple[str, str], int] = {
     ("discrete_uniform", "mean"): 1,
     ("discrete_uniform", "variance"): 1,
     ("discrete_uniform", "pmf_eq"): 1,
-    # ── Continuous distributions ──────────────────────────────────────────────
+}
+
+_CONTINUOUS_DISTRIBUTIONS: dict[tuple[str, str], int] = {
     ("continuous_uniform", "mean"): 1,
     ("continuous_uniform", "variance"): 1,
     ("continuous_uniform", "prob_interval"): 1,
@@ -93,7 +98,9 @@ ASK_DIFFICULTY: dict[tuple[str, str], int] = {
     ("weibull", "cdf"): 1,
     ("weibull", "survival"): 1,
     ("weibull", "mean"): 2,
-    # ── Multivariate ──────────────────────────────────────────────────────────
+}
+
+_MULTIVARIATE: dict[tuple[str, str], int] = {
     ("chebyshev", "markov_bound"): 1,
     ("chebyshev", "chebyshev_bound"): 2,
     ("joint_basics", "normalize_constant"): 1,
@@ -121,6 +128,14 @@ ASK_DIFFICULTY: dict[tuple[str, str], int] = {
     ("transformations_multi", "min_of_exp"): 2,
     ("transformations_multi", "sum_uniform_prob"): 2,
     ("transformations_multi", "jacobian_abs"): 3,
+}
+
+ASK_DIFFICULTY: dict[tuple[str, str], int] = {
+    **_GENERAL_PROBABILITY,
+    **_UNIVARIATE_BASICS,
+    **_DISCRETE_DISTRIBUTIONS,
+    **_CONTINUOUS_DISTRIBUTIONS,
+    **_MULTIVARIATE,
 }
 
 

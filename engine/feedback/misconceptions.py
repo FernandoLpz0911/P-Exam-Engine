@@ -66,7 +66,6 @@ def identify_tag(
         except Exception:
             return False
 
-    # Universal checks
     if _close(user_val, 1 - correct_val):
         return "complement"
 
@@ -74,7 +73,6 @@ def identify_tag(
         if ask in ("variance", "sd", "var_of_sum"):
             return "var_sd_swap"
 
-    # Kind-specific checks
     if kind == "binomial":
         from scipy.stats import binom as binom_dist
         n, p = params["n"], params["p"]

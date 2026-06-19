@@ -1,7 +1,6 @@
 """Problem generation framework: dataclass, registry, and shared MC helpers."""
 from __future__ import annotations
 
-import secrets
 from dataclasses import dataclass, field
 from typing import Callable
 
@@ -41,11 +40,9 @@ def generate(kind: str, ask: str, ranges: dict, seed: int) -> Problem:
     return fn(ask, ranges, seed)
 
 
-def pick_ask(ask_list: list[str]) -> tuple[str, int]:
-    """Pick an ask type at random. Returns (ask, ask_seed) — both must be logged."""
-    ask_seed = secrets.randbelow(2**31)
-    rng = np.random.default_rng(ask_seed)
-    return str(rng.choice(ask_list)), ask_seed
+def pick_ask(ask_list: list[str]) -> str:
+    """Pick an ask type uniformly at random. The choice is logged via problem_kind."""
+    return str(np.random.default_rng().choice(ask_list))
 
 
 def make_mc_choices(

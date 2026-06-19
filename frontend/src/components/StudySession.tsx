@@ -11,7 +11,6 @@ function renderMath(text: string): string {
       return katex.renderToString(expr, { throwOnError: false, displayMode: true })
     } catch { return expr }
   })
-  // inline math $...$
   out = out.replace(/\$([^$\n]+)\$/g, (_m, expr: string) => {
     try {
       return katex.renderToString(expr, { throwOnError: false })
@@ -39,7 +38,6 @@ function renderTheory(md: string): string {
       continue
     }
 
-    // headings ## and ###
     if (line.startsWith('### ')) {
       html.push(`<h4 class="theory-h theory-h4">${inlineMd(line.slice(4))}</h4>`)
       continue
@@ -49,10 +47,9 @@ function renderTheory(md: string): string {
       continue
     }
 
-    // table row |...|
     if (line.startsWith('|')) {
       const cells = line.split('|').slice(1, -1).map(c => c.trim())
-      // separator row (---|---)
+      // A separator row like ---|--- carries no data: open the table, emit nothing.
       if (cells.every(c => /^[-: ]+$/.test(c))) {
         if (!inTable) { html.push('<table class="theory-table"><tbody>') ; inTable = true }
         continue
@@ -65,7 +62,6 @@ function renderTheory(md: string): string {
 
     if (inTable) { html.push('</tbody></table>'); inTable = false }
 
-    // list item -
     if (line.startsWith('- ')) {
       html.push(`<li>${inlineMd(line.slice(2))}</li>`)
       continue
@@ -223,12 +219,10 @@ export default function StudySession() {
     if (sessionId !== null) loadNext(sessionId)
   }, [sessionId, loadNext])
 
-  // Close session when all items are done
   useEffect(() => {
     if (phase === 'done' && sessionId !== null) doCloseSession(sessionId)
   }, [phase, sessionId, doCloseSession])
 
-  // Close session if user navigates away mid-session
   useEffect(() => {
     return () => { if (sessionId !== null) doCloseSession(sessionId) }
   }, [sessionId, doCloseSession])

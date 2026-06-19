@@ -139,8 +139,6 @@ export default function Dashboard() {
 
   return (
     <div className="db-wrap">
-
-      {/* Top row: gauge + journal stats */}
       <div className="db-top-row">
         <section className="db-card db-gauge-card">
           <h2 className="db-heading">Readiness</h2>
@@ -174,14 +172,12 @@ export default function Dashboard() {
         </section>
       </div>
 
-      {/* Charts */}
       <section className="db-section">
         <h2 className="db-heading">Readiness Over Time</h2>
         <img
           className="db-chart"
           src={`${api.chartUrl('timeline')}?t=${chartTs}`}
           alt="Readiness over time"
-          onLoad={() => {}}
         />
       </section>
 
@@ -194,7 +190,6 @@ export default function Dashboard() {
         />
       </section>
 
-      {/* Sample exam entry */}
       <section className="db-card">
         <h2 className="db-heading">Log Sample Exam</h2>
         <div className="db-exam-form">
@@ -230,7 +225,6 @@ export default function Dashboard() {
         </div>
       </section>
 
-      {/* DKT Status */}
       <section className="db-card">
         <h2 className="db-heading">DKT Status</h2>
         {loading ? <div className="muted">Loading…</div> : dkt && (
@@ -271,7 +265,6 @@ export default function Dashboard() {
         )}
       </section>
 
-      {/* Timing Analytics */}
       {timing.length > 0 && (
         <section className="db-section">
           <h2 className="db-heading">Speed per Concept <span className="db-heading-sub">target: under 6 min</span></h2>
@@ -319,7 +312,6 @@ export default function Dashboard() {
         </section>
       )}
 
-      {/* Concept States */}
       <section className="db-section">
         <div className="db-section-header">
           <h2 className="db-heading">Concepts ({states.length})</h2>

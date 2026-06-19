@@ -4,6 +4,7 @@ Connects the scheduler (FSRS), problem generator, feedback composer, DKT
 inference, readiness scoring, and mock-exam grading behind a single REST API.
 """
 import json
+import math
 import secrets
 from contextlib import asynccontextmanager
 
@@ -25,7 +26,7 @@ from engine.db import dao
 from engine.db.connection import get_connection, init_db
 from engine.feedback.compose import compose_feedback
 from engine.feedback.solve import solve as _solve
-from engine.generation.base import generate, pick_ask
+from engine.generation.base import Problem, generate, pick_ask
 from engine.generation.difficulty import filter_asks, max_tier_for_reps
 from engine.scheduler import policy, retry, store
 from engine.tracing import infer as dkt_infer
@@ -176,23 +177,8 @@ def get_next(session_id: int) -> NextOut:
         eligible = filter_asks(
             gen_spec["kind"], gen_spec["params"]["ask"], max_tier
         )
-        ask, _ = pick_ask(eligible)
-        problem_seed = secrets.randbelow(2**31)
-        problem = generate(
-            gen_spec["kind"], ask, gen_spec["params"], problem_seed
-        )
-        ca = problem.correct_answer
-        correct_answer_str = (
-            f"{ca:.4f}" if isinstance(ca, (int, float)) else str(ca)
-        )
-        item_id = dao.log_shown(
-            session_id=session_id,
-            concept_id=concept.id,
-            seed=problem_seed,
-            problem_kind=f"{gen_spec['kind']}:{ask}",
-            params_json=json.dumps(problem.params),
-            correct_answer=correct_answer_str,
-        )
+        ask = pick_ask(eligible)
+        item_id, problem = _generate_and_log(session_id, concept.id, gen_spec, ask)
         return NextOut(
             item_id=item_id,
             concept_id=concept.id,
@@ -203,7 +189,7 @@ def get_next(session_id: int) -> NextOut:
             is_new_concept=is_new_concept,
         )
 
-    # Null-generator concept — placeholder
+    # Concepts without a generator are served as plain "review this" prompts.
     item_id = dao.log_shown(session_id, concept.id)
     return NextOut(
         item_id=item_id,
@@ -324,9 +310,8 @@ class TrainOut(BaseModel):
 @app.post("/train", response_model=TrainOut)
 def post_train() -> TrainOut:
     result = dkt_train()
-    val_auc = result.get("val_auc")
     return TrainOut(
-        val_auc=val_auc if val_auc == val_auc else None,  # NaN check
+        val_auc=_finite_or_none(result.get("val_auc")),
         best_epoch=result.get("best_epoch"),
         n_interactions=result["n_interactions"],
         epochs_run=result["epochs_run"],
@@ -548,23 +533,8 @@ def start_mock_exam(n: int = 30) -> dict:
     problems = []
     for concept in selected:
         gen_spec = concept.generator
-        ask, _ = pick_ask(gen_spec["params"]["ask"])
-        problem_seed = secrets.randbelow(2 ** 31)
-        problem = generate(
-            gen_spec["kind"], ask, gen_spec["params"], problem_seed
-        )
-        ca = problem.correct_answer
-        correct_answer_str = (
-            f"{ca:.4f}" if isinstance(ca, (int, float)) else str(ca)
-        )
-        item_id = dao.log_shown(
-            session_id=session_id,
-            concept_id=concept.id,
-            seed=problem_seed,
-            problem_kind=f"{gen_spec['kind']}:{ask}",
-            params_json=json.dumps(problem.params),
-            correct_answer=correct_answer_str,
-        )
+        ask = pick_ask(gen_spec["params"]["ask"])
+        item_id, problem = _generate_and_log(session_id, concept.id, gen_spec, ask)
         problems.append({
             "item_id": item_id,
             "concept_id": concept.id,
@@ -664,6 +634,35 @@ def post_ablation_chart() -> object:
         result["fsrs_only"], result["dkt_hybrid"]
     )
     return Response(content=png, media_type="image/png")
+
+
+def _format_answer(value: object) -> str:
+    """Format a generated answer: 4-decimal float for numerics, str otherwise."""
+    return f"{value:.4f}" if isinstance(value, (int, float)) else str(value)
+
+
+def _generate_and_log(
+    session_id: int, concept_id: str, gen_spec: dict, ask: str
+) -> tuple[int, Problem]:
+    """Generate one problem for (kind, ask), log it as shown, return (item_id, problem)."""
+    problem_seed = secrets.randbelow(2**31)
+    problem = generate(gen_spec["kind"], ask, gen_spec["params"], problem_seed)
+    item_id = dao.log_shown(
+        session_id=session_id,
+        concept_id=concept_id,
+        seed=problem_seed,
+        problem_kind=f"{gen_spec['kind']}:{ask}",
+        params_json=json.dumps(problem.params),
+        correct_answer=_format_answer(problem.correct_answer),
+    )
+    return item_id, problem
+
+
+def _finite_or_none(value: float | None) -> float | None:
+    """Collapse None and NaN to None; pass finite floats through unchanged."""
+    if value is None or math.isnan(value):
+        return None
+    return value
 
 
 def _grade_answer(

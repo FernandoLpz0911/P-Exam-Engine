@@ -231,7 +231,6 @@ export default function MockExam() {
 
   return (
     <div className="me-exam">
-      {/* Header bar */}
       <div className="me-exam-header">
         <span className="me-progress">
           Q{currentIdx + 1} / {problems.length}
@@ -244,7 +243,6 @@ export default function MockExam() {
         </button>
       </div>
 
-      {/* Question navigator dots */}
       <div className="me-nav-dots">
         {problems.map((p, i) => (
           <button
@@ -261,7 +259,6 @@ export default function MockExam() {
         ))}
       </div>
 
-      {/* Problem */}
       <div className="me-problem">
         <div className="me-problem-meta">
           <span className="me-concept-tag">{prob.concept_name}</span>
@@ -292,7 +289,6 @@ export default function MockExam() {
         </div>
       </div>
 
-      {/* Prev / Next */}
       <div className="me-nav-btns">
         <button
           className="btn-nav"
