@@ -226,31 +226,29 @@ def post_answer(body: AnswerIn) -> AnswerOut:
 
     correct_answer_str = dao.get_interaction_correct_answer(body.item_id)
 
-    if body.grade is not None:
-        if body.grade not in (1, 2, 3, 4):
-            raise HTTPException(
-                status_code=422, detail="grade must be 1-4"
-            )
-        grade = body.grade
-        is_correct = None
-    elif correct_answer_str and correct_answer_str != "N/A":
+    if body.grade is not None and body.grade not in (1, 2, 3, 4):
+        raise HTTPException(status_code=422, detail="grade must be 1-4")
+
+    if correct_answer_str and correct_answer_str != "N/A":
+        # The answer decides the grade. A grade sent along with it is ignored.
         is_correct = _grade_answer(body.user_answer, correct_answer_str)
         grade = 3 if is_correct else 1
     else:
         is_correct = None
-        grade = 3
+        grade = body.grade or 3
 
-    card_state = store.get_or_create(concept_id)
-    updated = store.apply_rating(card_state, grade)
-    store.save(updated)
-
-    dao.log_answered(
+    # A double click or a retry gets the feedback again but counts once.
+    first_time = dao.log_answered(
         item_id=body.item_id,
         user_answer=body.user_answer or None,
         is_correct=is_correct,
         grade=grade,
         elapsed_ms=body.elapsed_ms,
     )
+    card_state = store.get_or_create(concept_id)
+    if first_time:
+        card_state = store.apply_rating(card_state, grade)
+        store.save(card_state)
 
     note: str | None = None
     steps: list[str] = []
@@ -262,7 +260,7 @@ def post_answer(body: AnswerIn) -> AnswerOut:
         )
         note = fb["note"]
         steps = fb["solution_steps"]
-        if is_correct is False:
+        if is_correct is False and first_time:
             retry.enqueue(concept_id, kind, ask)
 
     return AnswerOut(
@@ -270,7 +268,7 @@ def post_answer(body: AnswerIn) -> AnswerOut:
         correct_answer=correct_answer_str,
         note=note,
         solution_steps=steps,
-        next_review_at=updated.due.isoformat() if updated.due else "",
+        next_review_at=card_state.due.isoformat() if card_state.due else "",
     )
 
 
@@ -514,17 +512,6 @@ def start_mock_exam(n: int = 30) -> dict:
     session_id, _ = dao.create_session()
     concepts = [c for c in dao.get_all_concepts() if c.generator is not None]
 
-    by_cat: dict[str, list] = {
-        "general": [], "univariate": [], "multivariate": []
-    }
-    for c in concepts:
-        if c.category in by_cat:
-            by_cat[c.category].append(c)
-
-    n_gen = round(n * 0.135)
-    n_uni = round(n * 0.435)
-    n_mul = n - n_gen - n_uni
-
     rng = np.random.default_rng(secrets.randbelow(2 ** 31))
 
     def _sample(pool: list, k: int) -> list:
@@ -537,11 +524,9 @@ def start_mock_exam(n: int = 30) -> dict:
         idx = rng.choice(len(pool), size=k, replace=True, p=weights)
         return [pool[i] for i in idx]
 
-    selected = (
-        _sample(by_cat["general"], n_gen)
-        + _sample(by_cat["univariate"], n_uni)
-        + _sample(by_cat["multivariate"], n_mul)
-    )
+    selected = []
+    for category, count in readiness_mod.questions_per_category(n).items():
+        selected += _sample([c for c in concepts if c.category == category], count)
     rng.shuffle(selected)
 
     problems = []
@@ -563,9 +548,6 @@ def start_mock_exam(n: int = 30) -> dict:
         )
         problems.append({
             "item_id": item_id,
-            "concept_id": concept.id,
-            "concept_name": concept.name,
-            "category": concept.category,
             "statement": problem.statement,
             "choices": problem.choices,
         })
@@ -606,19 +588,21 @@ def grade_mock_exam(body: MockExamGradeIn) -> dict:
             "user_answer": ans.user_answer,
             "is_correct": is_correct,
             "concept_id": concept_id,
+            "concept_name": concept.name if concept else "",
         })
 
     n_total = len(results)
     n_correct = sum(1 for r in results if r["is_correct"])
     score = round(n_correct / n_total, 4) if n_total else 0.0
 
-    dao.log_sample_exam(
-        score=score,
-        n_questions=n_total,
-        passing_score=0.70,
-        notes=f"Timed mock exam: {body.elapsed_s}s",
-    )
-    dao.close_session(body.session_id)
+    if not dao.session_closed(body.session_id):  # sent twice, saved once
+        dao.log_sample_exam(
+            score=score,
+            n_questions=n_total,
+            passing_score=0.70,
+            notes=f"Timed mock exam: {body.elapsed_s}s",
+        )
+        dao.close_session(body.session_id)
 
     return {
         "score": score,

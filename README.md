@@ -26,6 +26,8 @@ This was the first version. The same idea now covers several courses in
 New topics start with an attempt before the theory is shown. Harder question types unlock after 3 and
 6 reviews of a topic.
 
+The mock exam has 30 questions in 3 hours, split by the topic ranges in the January 2027 syllabus.
+
 After 300 logged answers, a small PyTorch LSTM (deep knowledge tracing) can be trained to predict
 which topics you would get wrong. It changes the topic order only if its validation AUC reaches 0.70.
 

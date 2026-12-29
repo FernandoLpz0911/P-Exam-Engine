@@ -133,7 +133,8 @@ export default function MockExam() {
         <h2>Mock Exam</h2>
         <p className="me-desc">
           Simulates the SOA Exam P format: timed, no immediate feedback,
-          all results shown at the end.
+          all results shown at the end. The real exam has five choices per question; these have four.
+          The SOA does not publish a pass mark, so 70% is only a goal.
         </p>
         <div className="me-config">
           <label className="me-label">
@@ -181,17 +182,17 @@ export default function MockExam() {
 
   if (phase === 'results' && result) {
     const pct = Math.round(result.score * 100)
-    const pass = result.score >= 0.70
+    const reached = result.score >= 0.70
     return (
       <div className="me-results">
-        <div className={`me-score-banner ${pass ? 'pass' : 'fail'}`}>
+        <div className={`me-score-banner ${reached ? 'pass' : 'fail'}`}>
           <span className="me-score-big">{pct}%</span>
           <span className="me-score-label">
             {result.n_correct} / {result.n_total} correct
             &nbsp;·&nbsp;
             {formatTime(result.elapsed_s)} elapsed
             &nbsp;·&nbsp;
-            {pass ? 'Pass (70% or more)' : 'Below 70%, keep studying'}
+            {reached ? 'At or above the 70% goal' : 'Below the 70% goal'}
           </span>
         </div>
 
@@ -221,12 +222,11 @@ export default function MockExam() {
           <h3>Question review</h3>
           <div className="me-review-list">
             {result.results.map((r, i) => {
-              const prob = problems.find(p => p.item_id === r.item_id)
               return (
                 <div key={r.item_id} className={`me-review-row ${r.is_correct ? 'correct' : 'wrong'}`}>
                   <span className="me-q-num">Q{i + 1}</span>
                   <span className="me-icon">{r.is_correct ? '✓' : '✗'}</span>
-                  <span className="me-concept-name">{prob?.concept_name}</span>
+                  <span className="me-concept-name">{r.concept_name}</span>
                   {!r.is_correct && (
                     <span className="me-answers">
                       Your: <em>{r.user_answer || 'no answer'}</em>
@@ -283,7 +283,6 @@ export default function MockExam() {
             ].filter(Boolean).join(' ')}
             onClick={() => setCurrentIdx(i)}
             aria-label={`Question ${i + 1}`}
-            title={`Q${i + 1}: ${p.concept_name}`}
           />
         ))}
       </div>
@@ -291,8 +290,6 @@ export default function MockExam() {
       {/* Problem */}
       <div className="me-problem">
         <div className="me-problem-meta">
-          <span className="me-concept-tag">{prob.concept_name}</span>
-          <span className="me-cat-tag">{prob.category}</span>
           <button
             className={`me-flag-btn ${flagged.has(prob.item_id) ? 'active' : ''}`}
             onClick={() => toggleFlag(prob.item_id)}
