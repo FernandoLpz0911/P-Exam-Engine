@@ -1,4 +1,4 @@
-"""Phase 1 tests — concept graph data layer."""
+"""Tests for the concept graph data layer."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -82,7 +82,7 @@ def test_all_prereqs_reference_existing_concepts(seeded_db):
     all_ids = {c.id for c in concepts}
     for concept in concepts:
         for prereq_id in concept.prerequisites:
-            assert prereq_id in all_ids, f"'{concept.id}' → dangling prereq '{prereq_id}'"
+            assert prereq_id in all_ids, f"'{concept.id}' -> dangling prereq '{prereq_id}'"
 
 
 def test_concept_fields_populated(seeded_db):

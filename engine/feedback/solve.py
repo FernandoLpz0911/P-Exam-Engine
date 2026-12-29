@@ -1,5 +1,5 @@
 """
-Worked-solution generator — one source of truth with the answer generators.
+Worked-solution generator: one source of truth with the answer generators.
 Every solve_* function reuses the same math as its corresponding gen_* function
 and returns intermediate values alongside step-by-step solution text.
 """
@@ -336,15 +336,15 @@ def _s_exponential(ask: str, params: dict) -> Solved:
         ans = round(float(-np.log(1 - p) / lam), 4)
         return Solved(ans, [
             f"X ~ Exponential(λ = {lam}),  CDF: F(x) = 1 - e^{{-λx}}",
-            f"Solve 1 - e^{{-λx}} = {p}  →  e^{{-λx}} = {round(1-p,4)}",
-            f"-λx = ln({round(1-p,4)})  →  x = -ln({round(1-p,4)}) / {lam}",
+            f"Solve 1 - e^{{-λx}} = {p}  ->  e^{{-λx}} = {round(1-p,4)}",
+            f"-λx = ln({round(1-p,4)})  ->  x = -ln({round(1-p,4)}) / {lam}",
             f"    = {neg_log} / {lam} = {ans}",
         ], {"p": p, "neg_log": neg_log})
     if ask == "memoryless":
         s, t = params["s"], params["t"]
         ans = round(float(np.exp(-lam * t)), 4)
         return Solved(ans, [
-            f"X ~ Exponential(λ = {lam}) — memoryless property",
+            f"X ~ Exponential(λ = {lam}): memoryless property",
             "P(X > s+t | X > s) = P(X > t)  [exponential has no memory]",
             f"P(X > {t}) = e^{{-{lam}·{t}}} = {ans}",
         ], {"s": s, "t": t})
@@ -456,7 +456,7 @@ def _s_lognormal(ask: str, params: dict) -> Solved:
         exp_arg = round(mu + sigma ** 2 / 2, 4)
         ans = round(float(np.exp(mu + sigma ** 2 / 2)), 4)
         return Solved(ans, [
-            f"ln X ~ N(μ={mu}, σ={sigma})  →  X ~ LogNormal(μ={mu}, σ={sigma})",
+            f"ln X ~ N(μ={mu}, σ={sigma})  ->  X ~ LogNormal(μ={mu}, σ={sigma})",
             f"E[X] = e^{{μ + σ²/2}} = e^{{{mu} + {sigma}²/2}} = e^{{{exp_arg}}} = {ans}",
         ], {"exp_arg": exp_arg})
     if ask == "prob_interval":
@@ -638,7 +638,7 @@ def _s_density_basics(ask: str, params: dict) -> Solved:
         return Solved(float(c), [
             f"f(x) = c·x^{k} on (0,1).  Require ∫₀¹ c·x^{k} dx = 1",
             f"∫₀¹ x^{k} dx = 1/(k+1) = 1/{c}",
-            f"c·(1/{c}) = 1  →  c = {c}",
+            f"c·(1/{c}) = 1  ->  c = {c}",
         ], {})
     if ask == "cdf_from_pdf":
         t = params["t"]
@@ -712,14 +712,14 @@ def _s_mgf(ask: str, params: dict) -> Solved:
     if ask == "moment_from_mgf":
         ans = round(n * p, 4)
         return Solved(ans, [
-            f"M(t) = ({q} + {p}·eᵗ)^{n}  →  X ~ Binomial(n={n}, p={p})",
+            f"M(t) = ({q} + {p}·eᵗ)^{n}  ->  X ~ Binomial(n={n}, p={p})",
             f"E[X] = M'(0) = n·p = {n} × {p} = {ans}",
         ], {})
     if ask == "identify_dist_from_mgf":
         ex = n * p
         ans = round(n * p * q + (n * p) ** 2, 4)
         return Solved(ans, [
-            f"M(t) = ({q} + {p}·eᵗ)^{n}  →  X ~ Binomial(n={n}, p={p})",
+            f"M(t) = ({q} + {p}·eᵗ)^{n}  ->  X ~ Binomial(n={n}, p={p})",
             "E[X²] = M''(0) = Var(X) + (E[X])² = n·p·q + (n·p)²",
             f"      = {n}·{p}·{q} + ({n}·{p})²",
             f"      = {round(n*p*q,4)} + {round((n*p)**2,4)} = {ans}",
@@ -762,7 +762,7 @@ def _s_percentile(ask: str, params: dict) -> Solved:
         ans = round(float(-np.log(1 - p) / lam), 4)
         return Solved(ans, [
             f"X ~ Exp(λ={lam}),  CDF: F(x) = 1 - e^{{-λx}}",
-            f"Solve F(x) = {p}:  1 - e^{{-λx}} = {p}  →  e^{{-λx}} = {round(1-p,4)}",
+            f"Solve F(x) = {p}:  1 - e^{{-λx}} = {p}  ->  e^{{-λx}} = {round(1-p,4)}",
             f"x = -ln({round(1-p,4)}) / {lam} = {neg_log}/{lam} = {ans}",
         ], {"p": p, "neg_log": neg_log})
     if ask == "median":
@@ -782,7 +782,7 @@ def _s_joint_basics(ask: str, params: dict) -> Solved:
     if ask == "normalize_constant":
         return Solved(float(c), [
             f"f(x,y) = c·x^{k}·y on (0,1)×(0,1)",
-            f"∫₀¹∫₀¹ c·x^{k}·y dx dy = c · [1/(k+1)] · [1/2] = c/{c} = 1  →  c = {c}",
+            f"∫₀¹∫₀¹ c·x^{k}·y dx dy = c · [1/(k+1)] · [1/2] = c/{c} = 1  ->  c = {c}",
         ], {})
     if ask == "joint_prob_region":
         x0 = params.get("x0", 0.5)
@@ -824,7 +824,7 @@ def _s_conditional_dist(ask: str, params: dict) -> Solved:
     table = np.array(params["table"])
     px = table.sum(axis=1)
     if ask == "cond_pdf":
-        # j is not stored — reconstruct: problem shows P(Y=j|X=1)
+        # j is not stored: reconstruct: problem shows P(Y=j|X=1)
         # The generator picks j from rng, but we don't store j.
         # We compute all conditional probs and return the formula.
         px1 = round(float(px[1]), 4)
@@ -974,12 +974,12 @@ def _s_conditional_expectation(ask: str, params: dict) -> Solved:
         ans = round(ey_x1, 4)
         return Solved(ans, [
             "Goal: E[Y|X=1] = Σ_y  y · P(Y=y | X=1)",
-            f"Step 1 — marginal P(X=1) = {row1[0]} + {row1[1]} + {row1[2]} = {px1}",
-            "Step 2 — conditional probs P(Y=j|X=1) = P(X=1,Y=j) / P(X=1):",
+            f"Step 1: marginal P(X=1) = {row1[0]} + {row1[1]} + {row1[2]} = {px1}",
+            "Step 2: conditional probs P(Y=j|X=1) = P(X=1,Y=j) / P(X=1):",
             f"  P(Y=0|X=1) = {row1[0]} / {px1} = {cond1[0]}",
             f"  P(Y=1|X=1) = {row1[1]} / {px1} = {cond1[1]}",
             f"  P(Y=2|X=1) = {row1[2]} / {px1} = {cond1[2]}",
-            "Step 3 — weighted sum:",
+            "Step 3: weighted sum:",
             f"  E[Y|X=1] = 0·{cond1[0]} + 1·{cond1[1]} + 2·{cond1[2]}",
             f"           = 0 + {cond1[1]} + {round(2*cond1[2], 4)} = {ans}",
         ], {})
@@ -991,12 +991,12 @@ def _s_conditional_expectation(ask: str, params: dict) -> Solved:
         return Solved(ans, [
             "Tower property: E[Y] = E[E[Y|X]] = E[Y|X=0]·P(X=0) + E[Y|X=1]·P(X=1)",
             f"Marginals: P(X=0) = {px0},  P(X=1) = {px1}",
-            "Compute E[Y|X=0] — divide row 0 by P(X=0):",
+            "Compute E[Y|X=0]: divide row 0 by P(X=0):",
             f"  P(Y=0|X=0) = {row0[0]}/{px0} = {cond0[0]}",
             f"  P(Y=1|X=0) = {row0[1]}/{px0} = {cond0[1]}",
             f"  P(Y=2|X=0) = {row0[2]}/{px0} = {cond0[2]}",
             f"  E[Y|X=0] = 0·{cond0[0]} + 1·{cond0[1]} + 2·{cond0[2]} = {ey_x0_r}",
-            "Compute E[Y|X=1] — divide row 1 by P(X=1):",
+            "Compute E[Y|X=1]: divide row 1 by P(X=1):",
             f"  P(Y=0|X=1) = {row1[0]}/{px1} = {cond1[0]}",
             f"  P(Y=1|X=1) = {row1[1]}/{px1} = {cond1[1]}",
             f"  P(Y=2|X=1) = {row1[2]}/{px1} = {cond1[2]}",
@@ -1046,7 +1046,7 @@ def _s_sum_distribution(ask: str, params: dict) -> Solved:
         ], {})
     if ask == "identify_sum_dist":
         return Solved(var_s, [
-            f"S = X₁+…+X_{n},  Xᵢ ~ Exp(λ={lam}) iid  →  S ~ Gamma({n}, 1/{lam})",
+            f"S = X₁+…+X_{n},  Xᵢ ~ Exp(λ={lam}) iid  ->  S ~ Gamma({n}, 1/{lam})",
             f"Var(Xᵢ) = 1/λ² = {round(1/lam**2,4)}",
             f"Var(S) = n·Var(X) = {n} × {round(1/lam**2,4)} = {var_s}",
         ], {})
@@ -1243,7 +1243,7 @@ def _s_transformations_multi(ask: str, params: dict) -> Solved:
         ans = round(math.exp(-nlam * t), 4)
         return Solved(ans, [
             "Key result: min of n iid Exp(λ) ~ Exp(nλ)",
-            f"n={n}, λ={lam}  →  M = min ~ Exp({n}×{lam}) = Exp({nlam})",
+            f"n={n}, λ={lam}  ->  M = min ~ Exp({n}×{lam}) = Exp({nlam})",
             f"P(M > {t}) = exp(−{nlam}×{t}) = exp(−{round(nlam*t,4)}) = {ans}",
         ], {"n_lam": nlam})
     if ask == "sum_uniform_prob":
@@ -1262,6 +1262,6 @@ def _s_transformations_multi(ask: str, params: dict) -> Solved:
             f"Forward map: U = {a}X + Y,  V = X + {b}Y",
             f"Jacobian of forward map: det([{a},1; 1,{b}]) = {a}×{b} − 1×1 = {det}",
             f"|Jacobian of inverse| = 1/|det| = 1/{abs(det)} = {ans}",
-            "f(u,v) = f(x,y) × |J_inverse| — multiply joint PDF by this factor.",
+            "f(u,v) = f(x,y) × |J_inverse|: multiply joint PDF by this factor.",
         ], {"det": det})
     return _unknown(ask)

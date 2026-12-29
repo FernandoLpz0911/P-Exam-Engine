@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write data/concept_theory.json — full pedagogical theory for all 44 Exam P concepts.
+"""Write data/concept_theory.json: full pedagogical theory for all 44 Exam P concepts.
 
 Format per concept:
   ## Why this concept exists      (motivation / real-world use)
@@ -14,8 +14,7 @@ from pathlib import Path
 
 THEORY: dict[str, str] = {}
 
-# ── General Probability ──────────────────────────────────────────────────────
-
+# General Probability
 THEORY["gp.set_theory"] = r"""## Why This Exists
 
 Before we can talk about probabilities we need a language for events.
@@ -44,8 +43,8 @@ You subtract the overlap because it gets counted twice.
 $$P(A \cup B \cup C) = P(A)+P(B)+P(C) - P(A\cap B) - P(A\cap C) - P(B\cap C) + P(A\cap B\cap C)$$
 
 **De Morgan's laws:**
-- $(A \cup B)^c = A^c \cap B^c$ — "not (A or B)" = "not A and not B"
-- $(A \cap B)^c = A^c \cup B^c$ — "not (A and B)" = "not A or not B"
+- $(A \cup B)^c = A^c \cap B^c$, "not (A or B)" = "not A and not B"
+- $(A \cap B)^c = A^c \cup B^c$, "not (A and B)" = "not A or not B"
 
 ### Worked Example
 
@@ -62,7 +61,7 @@ $$P(M^c \cap E^c) = P((M \cup E)^c) = 1 - 0.80 = 0.20$$
 
 | Expression | Meaning |
 |---|---|
-| $A \cap B = \emptyset$ | Mutually exclusive — no overlap |
+| $A \cap B = \emptyset$ | Mutually exclusive, no overlap |
 | $A \subset B$ | Every outcome in $A$ is also in $B$ |
 | $A \cup A^c = \Omega$ | The whole space |
 | $A \cap A^c = \emptyset$ | Empty set |
@@ -125,7 +124,7 @@ $$26^3 \times 10^3 = 17{,}576{,}000$$
 ## Exam Gotchas
 
 - **The key question:** does swapping two chosen items give a different outcome?
-  If yes → permutation. If no → combination.
+  If yes -> permutation. If no -> combination.
 - $\binom{n}{r} = \binom{n}{n-r}$: choosing 3 to keep is the same count as
   choosing 3 to exclude from $n$.
 - Multinomial: the denominator has one factorial **per group**, not per person."""
@@ -182,7 +181,7 @@ $$P(A \cup B) = 1/2 + 1/13 - 2/52 = 26/52 + 4/52 - 2/52 = 28/52 \approx 0.538$$
 - **Mutually exclusive $\neq$ independent.** Mutually exclusive events with
   positive probability are actually *never* independent (knowing one occurred
   tells you the other didn't).
-- For mutually exclusive events $P(A \cup B) = P(A) + P(B)$ — no subtraction.
+- For mutually exclusive events $P(A \cup B) = P(A) + P(B)$, no subtraction.
   For general events you must subtract $P(A \cap B)$."""
 
 THEORY["gp.conditional"] = r"""## Why This Exists
@@ -192,7 +191,7 @@ collapses to $B$. Conditional probability formalizes this update.
 
 ## Intuition
 
-Imagine $\Omega$ is a table of 100 people. $B$ is "has a college degree" —
+Imagine $\Omega$ is a table of 100 people. $B$ is "has a college degree";
 say 40 people. Now restrict your attention to those 40. Within that group,
 ask "how many have a high income?" That fraction within the $B$ group is
 $P(A \mid B)$.
@@ -226,7 +225,7 @@ $$P(\text{disease} \mid \text{smoke}) = \frac{P(\text{disease} \cap \text{smoke}
 
 ## Exam Gotchas
 
-- $P(A \mid B) \neq P(B \mid A)$ — **never** swap the conditioning without justification.
+- $P(A \mid B) \neq P(B \mid A)$, **never** swap the conditioning without justification.
   This is the most common error in Bayes problems.
 - The denominator is $P(B)$, not 1. You're rescaling to the world where $B$ occurred.
 - "Given that" and "among those who" and "of the" are all conditioning signals."""
@@ -240,12 +239,12 @@ each other," and it drastically simplifies probability calculations.
 ## Intuition
 
 Flip a fair coin twice. The first flip landing heads tells you nothing about the
-second flip. Each flip is unaffected by the other — they're independent.
+second flip. Each flip is unaffected by the other; they're independent.
 Formally: $P(\text{heads on flip 2} \mid \text{heads on flip 1}) = P(\text{heads on flip 2}) = 1/2$.
 
 ## The Formulas
 
-**Definition — $A$ and $B$ are independent if and only if:**
+**Definition: $A$ and $B$ are independent if and only if:**
 
 $$P(A \cap B) = P(A)\cdot P(B)$$
 
@@ -253,7 +252,7 @@ $$P(A \cap B) = P(A)\cdot P(B)$$
 
 $$P(A \mid B) = P(A) \qquad \text{(conditioning on } B \text{ changes nothing)}$$
 
-**Mutual independence of three events** — all four conditions must hold:
+**Mutual independence of three events**: all four conditions must hold:
 
 $$P(A\cap B) = P(A)P(B), \quad P(A\cap C) = P(A)P(C), \quad P(B\cap C) = P(B)P(C)$$
 
@@ -297,7 +296,7 @@ Bayes' theorem is the exact mathematical rule for doing this update correctly.
 Imagine a disease that affects 1% of people. A test is 95% accurate (sensitivity)
 and 90% specific. You test positive. How likely are you to have the disease?
 
-Your gut says "95% likely" — that's wrong. Most positive tests are false positives
+Your gut says "95% likely": that's wrong. Most positive tests are false positives
 because the disease is rare. Bayes corrects for this by weighing the test result
 against the prior probability of having the disease.
 
@@ -318,11 +317,11 @@ Posterior = $\dfrac{\text{likelihood} \times \text{prior}}{\text{normalizing con
 1% of people have disease $D$. Test sensitivity $P(+\mid D) = 0.95$.
 Specificity $P(-\mid D^c) = 0.90$, so false-positive rate $P(+\mid D^c) = 0.10$.
 
-**Step 1** — Total probability of testing positive:
+**Step 1**: Total probability of testing positive:
 
 $$P(+) = P(+\mid D)\,P(D) + P(+\mid D^c)\,P(D^c) = 0.95(0.01) + 0.10(0.99) = 0.1085$$
 
-**Step 2** — Bayes:
+**Step 2**: Bayes:
 
 $$P(D \mid +) = \frac{0.95 \times 0.01}{0.1085} \approx 0.0876 \approx 8.8\%$$
 
@@ -330,7 +329,7 @@ Only 8.8% despite a 95%-accurate test. The rarity of the disease dominates.
 
 ## Exam Strategy
 
-Draw a probability tree: root → hypotheses $H_i$ → observations $B$ at leaves.
+Draw a probability tree: root -> hypotheses $H_i$ -> observations $B$ at leaves.
 Total probability = sum of all leaf paths that lead to $B$.
 
 ## Exam Gotchas
@@ -344,13 +343,13 @@ Total probability = sum of all leaf paths that lead to $B$.
 THEORY["gp.counting_prob"] = r"""## Why This Exists
 
 The simplest probability model: all outcomes are equally likely. Then probability
-reduces to counting — a fraction of equally-sized pieces.
+reduces to counting: a fraction of equally-sized pieces.
 
 ## Intuition
 
 Roll a fair die. Six outcomes, all equally likely. The probability of rolling
 an even number is 3/6 because exactly 3 of the 6 equally-likely faces are even.
-No calculus needed — just count.
+No calculus needed, just count.
 
 ## The Formula
 
@@ -382,22 +381,21 @@ $$P = \frac{90}{210} = \frac{3}{7} \approx 0.429$$
 
 - Ordered count in numerator but unordered in denominator (or vice versa) gives the
   wrong answer. Decide first whether you're counting ordered arrangements or
-  unordered selections — then be consistent.
+  unordered selections, then be consistent.
 - "At least one" of a kind: $1 - P(0 \text{ of that kind})$ is almost always cleaner
   than adding up $P(1) + P(2) + \cdots$."""
 
-# ── Univariate Distributions ─────────────────────────────────────────────────
-
+# Univariate Distributions
 THEORY["uv.rv_basics"] = r"""## Why This Exists
 
 A random variable (RV) is a number assigned to each outcome of a random experiment.
-Instead of tracking the sample space directly, we track the RV's probability distribution
-— how probability is spread over its possible values.
+Instead of tracking the sample space directly, we track the RV's probability distribution,
+how probability is spread over its possible values.
 
 ## Intuition
 
-Roll a die. The random variable $X$ = "face showing up" takes values 1–6.
-We describe $X$ by listing $P(X=k)$ for each $k$ — its probability mass function (PMF).
+Roll a die. The random variable $X$ = "face showing up" takes values 1-6.
+We describe $X$ by listing $P(X=k)$ for each $k$; its probability mass function (PMF).
 For continuous quantities (like a waiting time), no single value has positive
 probability; instead we describe how probability is spread across intervals
 using a probability density function (PDF).
@@ -441,7 +439,7 @@ $$\int_1^2 \frac{3}{8}x^2\,dx = \frac{3}{8}\cdot\frac{x^3}{3}\Big|_1^2 = \frac{1
 ## Exam Gotchas
 
 - "Find the constant $c$ such that $f$ is a valid pdf": always set the total integral to 1.
-- For continuous distributions, $P(X < a) = P(X \leq a)$ — endpoints don't matter.
+- For continuous distributions, $P(X < a) = P(X \leq a)$; endpoints don't matter.
 - CDF is non-decreasing, right-continuous, limits 0 and 1."""
 
 THEORY["uv.expectation"] = r"""## Why This Exists
@@ -472,7 +470,7 @@ $$E[X + Y] = E[X] + E[Y]$$
 
 $$E[g(X)] = \int g(x)\,f(x)\,dx$$
 
-No need to find the density of $g(X)$ — just replace $x$ with $g(x)$ inside the integral.
+No need to find the density of $g(X)$, just replace $x$ with $g(x)$ inside the integral.
 
 ### Worked Example
 
@@ -491,13 +489,13 @@ $$E[X^2] = \int_0^1 x^2 \cdot 2x\,dx = \int_0^1 2x^3\,dx = \frac{1}{2}$$
 THEORY["uv.variance"] = r"""## Why This Exists
 
 The mean tells you the center of the distribution. The variance tells you how
-spread out it is — how much the values typically deviate from the center.
+spread out it is: how much the values typically deviate from the center.
 Variance (and its square root, the standard deviation) measure uncertainty.
 
 ## Intuition
 
 Two factories both produce parts with mean diameter 10 mm. Factory A has variance
-0.01 mm²; Factory B has variance 1 mm². Same mean — completely different quality.
+0.01 mm²; Factory B has variance 1 mm². Same mean; completely different quality.
 The variance captures that A is tightly clustered while B is scattered.
 
 ## The Formulas
@@ -514,7 +512,7 @@ This is almost always faster than the definitional $E[(X-\mu)^2]$.
 
 $$\text{Var}(aX + b) = a^2\,\text{Var}(X)$$
 
-Adding a constant shifts the distribution — it doesn't change the spread.
+Adding a constant shifts the distribution: it doesn't change the spread.
 
 **Independent sum:**
 
@@ -538,15 +536,15 @@ $$\text{Var}(X) = \frac{1}{2} - \left(\frac{2}{3}\right)^2 = \frac{1}{2} - \frac
 ## Exam Gotchas
 
 - **The shortcut $E[X^2] - (E[X])^2$ is used constantly.** Memorize it.
-- $\text{Var}(aX) = a^2\text{Var}(X)$ — the coefficient is squared.
-- $\text{SD}(aX) = |a|\,\text{SD}(X)$ — the coefficient is absolute value, not squared.
-- $\text{Var}(X - Y) = \text{Var}(X) + \text{Var}(Y)$ when independent — subtraction
+- $\text{Var}(aX) = a^2\text{Var}(X)$, the coefficient is squared.
+- $\text{SD}(aX) = |a|\,\text{SD}(X)$, the coefficient is absolute value, not squared.
+- $\text{Var}(X - Y) = \text{Var}(X) + \text{Var}(Y)$ when independent; subtraction
   doesn't subtract variances."""
 
 THEORY["uv.moments"] = r"""## Why This Exists
 
 Mean and variance are the first and second moments. Higher moments (third, fourth)
-describe the shape of the distribution — its asymmetry and tail heaviness.
+describe the shape of the distribution: its asymmetry and tail heaviness.
 On Exam P, the key skill is computing $E[X^2]$ via the variance shortcut.
 
 ## Intuition
@@ -568,9 +566,9 @@ $$E[X^2] = \text{Var}(X) + (E[X])^2$$
 This is the most-used moment identity on Exam P. Given mean and variance,
 you can immediately find $E[X^2]$ without integrating.
 
-**Skewness** (shape asymmetry): $\mu_3 / \sigma^3$ — rarely computed on Exam P.
+**Skewness** (shape asymmetry): $\mu_3 / \sigma^3$; rarely computed on Exam P.
 
-**Kurtosis** (tail heaviness): $\mu_4 / \sigma^4$ — rarely computed on Exam P.
+**Kurtosis** (tail heaviness): $\mu_4 / \sigma^4$; rarely computed on Exam P.
 
 ### Worked Example
 
@@ -637,7 +635,7 @@ $$\text{Var}(X) = E[X^2] - (E[X])^2 = \frac{1}{2} - \frac{1}{4} = \frac{1}{4}$$
 
 ## Exam Gotchas
 
-- The MGF uniquely identifies the distribution — if two RVs have the same MGF
+- The MGF uniquely identifies the distribution, if two RVs have the same MGF
   they have the same distribution.
 - For a **sum of independent RVs**: $M_{X+Y}(t) = M_X(t) \cdot M_Y(t)$.
   This is how you prove sums of normals are normal, etc.
@@ -654,7 +652,7 @@ distribution of $Y$ without starting from scratch.
 
 Imagine you know the distribution of a machine's temperature $X$ in Celsius.
 Someone asks for the distribution of $Y = 9X/5 + 32$ (Fahrenheit). You don't
-need to re-derive everything — you just transform the distribution of $X$.
+need to re-derive everything: you just transform the distribution of $X$.
 
 ## The Two Methods
 
@@ -670,7 +668,7 @@ If $g$ is strictly monotone (and thus invertible):
 
 $$f_Y(y) = f_X\!\left(g^{-1}(y)\right) \cdot \left|\frac{d}{dy}g^{-1}(y)\right|$$
 
-The $|d x/d y|$ factor is the **Jacobian** — it accounts for the "stretching"
+The $|d x/d y|$ factor is the **Jacobian**; it accounts for the "stretching"
 of the transformation.
 
 ### Worked Example
@@ -687,10 +685,10 @@ This is $\text{Exp}(1)$. So $-\ln U \sim \text{Exp}(1)$ when $U \sim \text{Unifo
 
 ## Exam Gotchas
 
-- Always state the **new support** — it changes under $g$.
+- Always state the **new support**: it changes under $g$.
 - For a non-monotone $g$ (like $Y = X^2$ when $X$ can be negative), use the CDF
   method and sum contributions from each piece.
-- The Jacobian is an absolute value — it must be positive."""
+- The Jacobian is an absolute value: it must be positive."""
 
 THEORY["uv.percentiles"] = r"""## Why This Exists
 
@@ -702,7 +700,7 @@ insurance premium setting, and exam questions about "find the value such that...
 
 The 90th percentile $x_{0.9}$ is the value where 90% of outcomes fall below.
 If annual losses are distributed with some CDF $F$, then the 90th percentile
-of loss is the threshold exceeded only 10% of the time — a key risk metric.
+of loss is the threshold exceeded only 10% of the time; a key risk metric.
 
 ## The Formula
 
@@ -722,7 +720,7 @@ To find $x_p$: **invert the CDF**.
 |---|---|
 | $U(a,b)$ | $a + p(b-a)$ |
 | $\text{Exp}(\lambda)$ | $-\ln(1-p)/\lambda$ |
-| $\text{Exp}(\lambda)$ — survival form | $-\ln(p)/\lambda$ is the "top $(1-p)$ fraction" |
+| $\text{Exp}(\lambda)$: survival form | $-\ln(p)/\lambda$ is the "top $(1-p)$ fraction" |
 
 ### Worked Example
 
@@ -736,7 +734,7 @@ $$F(m) = 1 - e^{-0.5m} = 0.5 \implies e^{-0.5m} = 0.5 \implies m = \frac{\ln 2}{
   For Exponential: median $= \ln 2 / \lambda \approx 0.693/\lambda < 1/\lambda = $ mean.
 - "80th percentile" and "top 20%" refer to the same value.
 - Mode: for continuous distributions, set $f'(x)=0$. For discrete, it's just the
-  most probable value — no calculus."""
+  most probable value, no calculus."""
 
 THEORY["uv.bernoulli"] = r"""## Why This Exists
 
@@ -781,9 +779,9 @@ $$E[S] = 100 \times 0.03 = 3, \quad \text{Var}(S) = 100 \times 0.0291 = 2.91$$
 ## Exam Gotchas
 
 - $\text{Var}(X) = pq$, not $p$ or $p^2$. The exam sometimes gives $E[X]$ and asks
-  for $\text{Var}(X)$ — you need $p(1-p)$, not $p$.
+  for $\text{Var}(X)$: you need $p(1-p)$, not $p$.
 - When $n$ independent Bernoulli$(p)$ trials are summed, the result is
-  Binomial$(n, p)$ — this connection is fundamental."""
+  Binomial$(n, p)$: this connection is fundamental."""
 
 THEORY["uv.binomial"] = r"""## Why This Exists
 
@@ -836,7 +834,7 @@ $$P(X \geq 3) \approx 0.1035$$
 
 ## Exam Gotchas
 
-- "Without replacement" → Hypergeometric, not Binomial. Binomial requires
+- "Without replacement" -> Hypergeometric, not Binomial. Binomial requires
   independence between trials.
 - $P(X \geq k) \neq 1 - P(X \leq k)$. Be careful: $P(X \geq k) = 1 - P(X \leq k-1)$.
 - For large $n$, small $p$ with $np$ moderate, you can approximate Binomial by
@@ -851,7 +849,7 @@ found), and sequential testing.
 ## Intuition
 
 You keep flipping a coin until you get heads. The number of flips needed is
-Geometric. Each flip is a fresh Bernoulli trial — previous failures don't make
+Geometric. Each flip is a fresh Bernoulli trial; previous failures don't make
 the next success more likely. This is the **memoryless property**.
 
 ## The Formulas
@@ -898,7 +896,7 @@ large losses), reliability ($r$-th component failure), and queuing.
 ## Intuition
 
 You need $r$ successes. After each success you keep going until the next one.
-Each "leg" of the journey is Geometric — you wait Geometric$(p)$ trials for
+Each "leg" of the journey is Geometric; you wait Geometric$(p)$ trials for
 each success. The total is the sum of $r$ independent Geometric$(p)$ variables.
 
 ## The Formulas
@@ -910,7 +908,7 @@ $$P(X=k) = \binom{k-1}{r-1}p^r(1-p)^{k-r}, \quad k = r, r+1, r+2, \ldots$$
 $$E[X] = \frac{r}{p}, \qquad \text{Var}(X) = \frac{r(1-p)}{p^2}$$
 
 **Why $\binom{k-1}{r-1}$?** Of the $k$ trials, the last one must be a success.
-The remaining $k-1$ trials contain exactly $r-1$ successes — choose which ones.
+The remaining $k-1$ trials contain exactly $r-1$ successes; choose which ones.
 
 ### Worked Example
 
@@ -925,7 +923,7 @@ $$P(X=5) = \binom{4}{2}(0.4)^3(0.6)^2 = 6 \times 0.064 \times 0.36 = 0.1382$$
 
 ## Exam Gotchas
 
-- The last trial is always the $r$-th success — don't double-count it in the
+- The last trial is always the $r$-th success; don't double-count it in the
   binomial coefficient. The $\binom{k-1}{r-1}$ counts the first $k-1$ positions.
 - Special case $r=1$: Negative Binomial$(1, p)$ = Geometric$(p)$.
 - Formulas for "failures before $r$-th success" (support starting at 0) differ;
@@ -940,7 +938,7 @@ Hypergeometric handles this correctly.
 ## Intuition
 
 A box has 10 balls: 4 red, 6 blue. Draw 3 without replacing. The colors of the
-draws are not independent — after drawing red balls, fewer red balls remain.
+draws are not independent, after drawing red balls, fewer red balls remain.
 The Hypergeometric gives the exact probability of getting exactly $k$ red.
 
 ## The Formulas
@@ -952,7 +950,7 @@ $$P(X=k) = \frac{\binom{K}{k}\binom{N-K}{n-k}}{\binom{N}{n}}, \quad \max(0, n-(N
 
 $$E[X] = n\frac{K}{N}, \qquad \text{Var}(X) = n\frac{K}{N}\cdot\frac{N-K}{N}\cdot\frac{N-n}{N-1}$$
 
-The factor $\dfrac{N-n}{N-1}$ is the **finite-population correction** — variance is
+The factor $\dfrac{N-n}{N-1}$ is the **finite-population correction**; variance is
 smaller than Binomial because drawing without replacement reduces variability.
 
 ### Worked Example
@@ -982,7 +980,7 @@ question.
 
 Events arrive at a constant rate $\lambda$ per unit time (or area, volume, etc.).
 The number of arrivals in one unit of time follows Poisson$(\lambda)$. Key feature:
-events are rare and independent — the arrival of one event doesn't trigger or
+events are rare and independent: the arrival of one event doesn't trigger or
 prevent another.
 
 ## The Formulas
@@ -993,7 +991,7 @@ $$P(X=k) = \frac{e^{-\lambda}\lambda^k}{k!}, \quad k = 0, 1, 2, \ldots$$
 
 $$E[X] = \lambda, \qquad \text{Var}(X) = \lambda$$
 
-**Mean equals variance** — the defining signature of Poisson.
+**Mean equals variance**: the defining signature of Poisson.
 
 **MGF:** $M(t) = e^{\lambda(e^t - 1)}$
 
@@ -1014,20 +1012,20 @@ $$P(X=2) = \frac{e^{-3}\cdot 3^2}{2!} = \frac{0.0498 \times 9}{2} \approx 0.2240
 
 - **Mean = Variance = $\lambda$**: if a problem states mean and variance are equal,
   Poisson is the likely model.
-- $P(X \geq 1) = 1 - e^{-\lambda}$ — memorize this. "At least one event" is extremely
+- $P(X \geq 1) = 1 - e^{-\lambda}$; memorize this. "At least one event" is extremely
   common on the exam.
 - Poisson is the limit of Binomial$(n,p)$ as $n \to \infty$, $p \to 0$, $np = \lambda$ fixed."""
 
 THEORY["uv.discrete_uniform"] = r"""## Why This Exists
 
 The discrete uniform distribution models situations where every outcome in a
-finite set is equally likely — rolling a fair die, drawing a card from a shuffled
+finite set is equally likely: rolling a fair die, drawing a card from a shuffled
 deck, or picking a random integer from a range.
 
 ## Intuition
 
 Roll a fair die. Each of the 6 faces shows up with probability 1/6. No outcome
-is preferred. The distribution is perfectly flat — "uniform" — over $\{1,2,3,4,5,6\}$.
+is preferred. The distribution is perfectly flat, "uniform", over $\{1,2,3,4,5,6\}$.
 
 ## The Formulas
 
@@ -1037,7 +1035,7 @@ $$P(X=k) = \frac{1}{n}, \quad k = 1, 2, \ldots, n$$
 
 $$E[X] = \frac{n+1}{2}, \qquad \text{Var}(X) = \frac{n^2-1}{12}$$
 
-**Derivation of the mean:** average of $1$ through $n$ is $(1+n)/2$ — the midpoint.
+**Derivation of the mean:** average of $1$ through $n$ is $(1+n)/2$; the midpoint.
 
 **General support $\{a, a+1, \ldots, b\}$:**
 
@@ -1067,7 +1065,7 @@ many simulations and models where you have no reason to prefer one value over an
 ## Intuition
 
 Buses arrive every 10 minutes. You arrive at a random time. Your waiting time
-$X \sim U(0, 10)$ — any wait from 0 to 10 minutes is equally likely. The density
+$X \sim U(0, 10)$: any wait from 0 to 10 minutes is equally likely. The density
 is flat (constant) over $[0, 10]$.
 
 ## The Formulas
@@ -1095,14 +1093,14 @@ Median: solve $F(m) = 0.5 \Rightarrow (m-2)/6 = 0.5 \Rightarrow m = 5$.
 
 ## Exam Gotchas
 
-- $\text{Var}(X) = (b-a)^2/12$ — the width is **squared** in the numerator.
-- "$X$ is equally likely to take any value in $[a,b]$" → Uniform$(a,b)$.
+- $\text{Var}(X) = (b-a)^2/12$: the width is **squared** in the numerator.
+- "$X$ is equally likely to take any value in $[a,b]$" -> Uniform$(a,b)$.
 - Useful identity: $X \sim U(a,b)$ implies $Y = (X-a)/(b-a) \sim U(0,1)$."""
 
 THEORY["uv.exponential"] = r"""## Why This Exists
 
 The Exponential distribution models the time until the first event in a Poisson
-process — waiting time until the next customer arrives, time until a component
+process: waiting time until the next customer arrives, time until a component
 fails, time until the next earthquake. It is the single most tested continuous
 distribution on Exam P.
 
@@ -1138,13 +1136,13 @@ Machine lifetimes follow Exp$(\lambda = 0.2)$ (mean life = 5 years).
 $P(\text{survives 3 years}) = e^{-0.2 \times 3} = e^{-0.6} \approx 0.5488$
 
 Given it's survived 3 years, $P(\text{survives 5 more}) = e^{-0.2 \times 5} = e^{-1} \approx 0.368$
-(same as $P(X > 5)$ for a brand-new machine — memoryless).
+(same as $P(X > 5)$ for a brand-new machine; memoryless).
 
 90th percentile: $x_{0.9} = -\ln(0.1)/0.2 = \ln(10)/0.2 \approx 11.5$ years.
 
 ## Exam Gotchas
 
-- $E[X] = 1/\lambda$ — the mean is the **reciprocal** of the rate. If $\lambda = 2$,
+- $E[X] = 1/\lambda$: the mean is the **reciprocal** of the rate. If $\lambda = 2$,
   the mean is 0.5, not 2.
 - Memoryless is unique to the Exponential among continuous distributions.
 - The Exponential is Gamma$(\alpha=1, \theta)$ with $\theta = 1/\lambda$."""
@@ -1159,7 +1157,7 @@ reliability, and as the parent of the chi-square distribution.
 
 If events arrive at rate $1/\theta$ per unit time, the time until the **first**
 event is Exp$(1/\theta)$ = Gamma$(1, \theta)$. The time until the **$r$-th** event
-is Gamma$(\alpha, \theta)$ with integer $\alpha = r$ — it's the sum of $r$ iid
+is Gamma$(\alpha, \theta)$ with integer $\alpha = r$; it's the sum of $r$ iid
 Exponentials, each with mean $\theta$.
 
 ## The Formulas
@@ -1190,7 +1188,7 @@ Total system life $X \sim \text{Gamma}(3, 4)$.
 
 $$E[X] = 3 \times 4 = 12 \text{ hours}, \qquad \text{Var}(X) = 3 \times 16 = 48$$
 
-If instead components had different rates, the total is NOT Gamma — use MGF.
+If instead components had different rates, the total is NOT Gamma; use MGF.
 
 ## Exam Gotchas
 
@@ -1203,7 +1201,7 @@ THEORY["uv.normal"] = r"""## Why This Exists
 
 The Normal distribution is the most important distribution in statistics. By the
 Central Limit Theorem, sums of many independent random variables are approximately
-normal — so averages, totals, and measurement errors all tend toward Normal.
+normal, so averages, totals, and measurement errors all tend toward Normal.
 
 ## Intuition
 
@@ -1257,13 +1255,13 @@ THEORY["uv.beta"] = r"""## Why This Exists
 
 The Beta distribution lives on $(0,1)$ and models probabilities, proportions,
 and rates. Its flexible shape (controlled by two parameters) can be uniform, U-shaped,
-J-shaped, or bell-shaped — making it a powerful model for bounded quantities.
+J-shaped, or bell-shaped, making it a powerful model for bounded quantities.
 
 ## Intuition
 
 Beta$(\alpha, \beta)$ arises naturally as the distribution of order statistics of
 Uniform$(0,1)$ samples, and as the conjugate prior for Binomial probabilities in
-Bayesian inference. On Exam P, it appears less often — focus on the mean formula.
+Bayesian inference. On Exam P, it appears less often; focus on the mean formula.
 
 ## The Formulas
 
@@ -1276,7 +1274,7 @@ where $B(\alpha,\beta) = \dfrac{\Gamma(\alpha)\Gamma(\beta)}{\Gamma(\alpha+\beta
 $$E[X] = \frac{\alpha}{\alpha+\beta}, \qquad \text{Var}(X) = \frac{\alpha\beta}{(\alpha+\beta)^2(\alpha+\beta+1)}$$
 
 **Special cases:**
-- $\alpha = \beta = 1$: Uniform$(0,1)$ — flat density
+- $\alpha = \beta = 1$: Uniform$(0,1)$; flat density
 - $\alpha = \beta$: symmetric, mean $= 0.5$
 - $\alpha < 1$ and $\beta < 1$: U-shaped (bimodal at 0 and 1)
 - $\alpha > 1$ and $\beta > 1$: single-peaked (bell-shaped)
@@ -1295,7 +1293,7 @@ The shape is skewed right toward 0 (since $\beta > \alpha$), so the mean below
 - The mean formula $\alpha/(\alpha+\beta)$ is what the exam tests. Variance
   is rarely computed from scratch.
 - The density integrates to 1 by construction (that's the purpose of $B(\alpha,\beta)$
-  in the denominator) — don't need to normalize."""
+  in the denominator): don't need to normalize."""
 
 THEORY["uv.lognormal"] = r"""## Why This Exists
 
@@ -1307,7 +1305,7 @@ because they're positive and right-skewed.
 
 If $Y = e^X$ where $X \sim N(\mu, \sigma^2)$, then $Y$ is lognormal. Equivalently,
 $\ln Y \sim N(\mu, \sigma^2)$. Multiplying many independent positive factors
-(like percentage growth rates) produces a lognormal quantity — by the same logic
+(like percentage growth rates) produces a lognormal quantity, by the same logic
 that sums produce normals.
 
 ## The Formulas
@@ -1318,7 +1316,7 @@ $$E[Y] = e^{\mu + \sigma^2/2}$$
 
 $$\text{Var}(Y) = \left(e^{\sigma^2} - 1\right)e^{2\mu + \sigma^2}$$
 
-**Computing probabilities** — convert to Normal:
+**Computing probabilities**: convert to Normal:
 
 $$P(Y \leq y) = P\!\left(\ln Y \leq \ln y\right) = \Phi\!\left(\frac{\ln y - \mu}{\sigma}\right)$$
 
@@ -1350,7 +1348,7 @@ appears on Exam P as a special case of the Gamma distribution.
 
 If $Z_1, Z_2, \ldots, Z_k$ are iid $N(0,1)$, then $X = Z_1^2 + Z_2^2 + \cdots + Z_k^2$
 follows $\chi^2(k)$. The $k$ "degrees of freedom" count how many squared normals
-are summed. Larger $k$ → heavier right tail → larger mean and variance.
+are summed. Larger $k$ -> heavier right tail -> larger mean and variance.
 
 ## The Formulas
 
@@ -1387,13 +1385,13 @@ of 2 independent Exp$(1/2)$ random variables.
 
 - Mean $= k$, Variance $= 2k$. Students often write Var $= k$ by analogy with
   Poisson (where mean = variance). For chi-square, Var $= 2k$.
-- $\chi^2(2) = \text{Exp}(1/2)$ — a useful special case.
+- $\chi^2(2) = \text{Exp}(1/2)$: a useful special case.
 - On Exam P, chi-square appears mainly in MGF problems and distribution identification."""
 
 THEORY["uv.pareto"] = r"""## Why This Exists
 
 The Pareto distribution models "heavy-tailed" phenomena where large values are
-far more common than a Normal or Exponential would predict — wealth distribution,
+far more common than a Normal or Exponential would predict; wealth distribution,
 insurance losses, natural disasters. It decays polynomially, not exponentially.
 
 ## Intuition
@@ -1431,16 +1429,16 @@ $$P(X > 5) = \left(\frac{2}{5+2}\right)^3 = \left(\frac{2}{7}\right)^3 = \frac{8
 
 ## Exam Gotchas
 
-- Use $S(x) = (\theta/(x+\theta))^\alpha$ directly — don't integrate the PDF.
+- Use $S(x) = (\theta/(x+\theta))^\alpha$ directly: don't integrate the PDF.
 - Mean doesn't exist when $\alpha \leq 1$; variance doesn't exist when $\alpha \leq 2$.
-- SOA Pareto has $(x+\theta)$ in the denominator — some texts use $x/\theta$ instead.
+- SOA Pareto has $(x+\theta)$ in the denominator; some texts use $x/\theta$ instead.
   Know the SOA form."""
 
 THEORY["uv.weibull"] = r"""## Why This Exists
 
 The Weibull distribution generalizes the Exponential for survival analysis and
-reliability engineering. Its hazard rate can increase, decrease, or stay constant
-— making it more flexible than the memoryless Exponential.
+reliability engineering. Its hazard rate can increase, decrease, or stay constant,
+making it more flexible than the memoryless Exponential.
 
 ## Intuition
 
@@ -1476,16 +1474,15 @@ $$E[X] = 10\,\Gamma(1 + 0.5) = 10\,\Gamma(1.5) = 10 \times 0.5\sqrt{\pi} \approx
 
 ## Exam Gotchas
 
-- Use $S(x) = e^{-(x/\theta)^\alpha}$ for survival probabilities — no integration needed.
+- Use $S(x) = e^{-(x/\theta)^\alpha}$ for survival probabilities, no integration needed.
 - $\alpha=1$ gives Exponential with mean $\theta$ (confirm: $\Gamma(2)=1$, so $E[X]=\theta$).
 - $E[X]$ requires knowing Gamma function values: $\Gamma(3/2) = \sqrt{\pi}/2$,
   $\Gamma(2) = 1$, $\Gamma(5/2) = 3\sqrt{\pi}/4$."""
 
-# ── Multivariate Distributions ────────────────────────────────────────────────
-
+# Multivariate Distributions
 THEORY["mv.joint"] = r"""## Why This Exists
 
-Real problems involve multiple random variables simultaneously — losses from two
+Real problems involve multiple random variables simultaneously: losses from two
 lines of insurance, heights and weights of individuals, lifetime of two paired
 components. The joint distribution captures how they co-vary.
 
@@ -1533,13 +1530,13 @@ $$\int_0^{0.5}\!\int_0^{0.5} 4xy\,dx\,dy = 4 \cdot \frac{(0.5)^2}{2} \cdot \frac
 THEORY["mv.marginal"] = r"""## Why This Exists
 
 Given the joint distribution of $(X,Y)$, you often want the distribution of $X$
-alone — ignoring $Y$. The marginal distribution answers this.
+alone: ignoring $Y$. The marginal distribution answers this.
 
 ## Intuition
 
 Imagine a 2D probability density spread over the $xy$-plane. To find the marginal
 density of $X$, collapse the 2D surface down onto the $x$-axis by integrating out
-$y$ — summing all the probability above each $x$ value.
+$y$: summing all the probability above each $x$ value.
 
 ## The Formulas
 
@@ -1555,13 +1552,13 @@ $$f_X(x) = \int_x^1 f(x,y)\,dy \quad \text{(the lower limit depends on } x\text{
 
 ### Worked Example
 
-$f(x,y) = 4xy$ for $0 < x < 1$, $0 < y < 1$ (rectangular support — limits don't depend on each other).
+$f(x,y) = 4xy$ for $0 < x < 1$, $0 < y < 1$ (rectangular support; limits don't depend on each other).
 
 $$f_X(x) = \int_0^1 4xy\,dy = 4x \cdot \frac{y^2}{2}\Big|_0^1 = 2x, \quad 0 < x < 1$$
 
 $$f_Y(y) = \int_0^1 4xy\,dx = 4y \cdot \frac{x^2}{2}\Big|_0^1 = 2y, \quad 0 < y < 1$$
 
-Check: $f(x,y) = 2x \cdot 2y = f_X(x)\cdot f_Y(y)$ — yes, they're independent.
+Check: $f(x,y) = 2x \cdot 2y = f_X(x)\cdot f_Y(y)$; yes, they're independent.
 
 ## Exam Gotchas
 
@@ -1572,7 +1569,7 @@ Check: $f(x,y) = 2x \cdot 2y = f_X(x)\cdot f_Y(y)$ — yes, they're independent.
 THEORY["mv.conditional_dist"] = r"""## Why This Exists
 
 Given that $X$ takes a specific value, what does the distribution of $Y$ look like?
-The conditional distribution answers this — it's the joint distribution "sliced"
+The conditional distribution answers this: it's the joint distribution "sliced"
 at a fixed $x$ and re-normalized to sum to 1.
 
 ## Intuition
@@ -1595,17 +1592,17 @@ $$f_{Y|X}(y|x) = \frac{f(x,y)}{f_X(x)}, \quad f_X(x) > 0$$
 
 $f(x,y) = \frac{3}{2}(x^2 + y^2)$ for $0 < x < 1$, $0 < y < 1$.
 
-Step 1 — marginal:
+Step 1: marginal:
 
 $$f_X(x) = \int_0^1 \frac{3}{2}(x^2+y^2)\,dy = \frac{3}{2}\left[x^2 y + \frac{y^3}{3}\right]_0^1 = \frac{3}{2}\left(x^2 + \frac{1}{3}\right)$$
 
-Step 2 — conditional:
+Step 2: conditional:
 
 $$f_{Y|X}(y|x) = \frac{\frac{3}{2}(x^2+y^2)}{\frac{3}{2}(x^2+\frac{1}{3})} = \frac{x^2+y^2}{x^2+\frac{1}{3}}, \quad 0 < y < 1$$
 
 ## Exam Gotchas
 
-- The conditional density is a function of $y$ — treat $x$ as a **fixed constant**.
+- The conditional density is a function of $y$; treat $x$ as a **fixed constant**.
 - Check that $\int f_{Y|X}(y|x)\,dy = 1$ over the conditional support.
 - The conditional support of $y$ may depend on the fixed $x$ (especially on
   triangular supports)."""
@@ -1613,14 +1610,14 @@ $$f_{Y|X}(y|x) = \frac{\frac{3}{2}(x^2+y^2)}{\frac{3}{2}(x^2+\frac{1}{3})} = \fr
 THEORY["mv.independence_rv"] = r"""## Why This Exists
 
 Two random variables are independent if knowing the value of one tells you nothing
-about the other. This is the most useful simplifying assumption in probability —
+about the other. This is the most useful simplifying assumption in probability;
 it lets you factor joint densities and multiply probabilities.
 
 ## Intuition
 
 $X$ and $Y$ are independent if the joint density factors into a product:
 $f(x,y) = f_X(x) \cdot f_Y(y)$. Visually: the 2D density surface is a product
-of two 1D curves — like a mountain range vs. a cross-section times a cross-section.
+of two 1D curves, like a mountain range vs. a cross-section times a cross-section.
 
 ## The Test (Both Conditions Must Hold)
 
@@ -1636,7 +1633,7 @@ If either condition fails, $X$ and $Y$ are dependent.
 Factored: $g(x) = 2x$, $h(y) = 2y$. Rectangular support. **Independent.**
 
 **Example 2 (dependent):** $f(x,y) = 2$ for $0 < x < y < 1$.
-The support is a triangle — the range of $x$ is $(0, y)$, which depends on $y$.
+The support is a triangle: the range of $x$ is $(0, y)$, which depends on $y$.
 **Dependent** even though the density formula is a constant.
 
 **Example 3 (dependent):** $f(x,y) = e^{-x-y}$, $0 < x < 1$, $0 < y < \infty$.
@@ -1713,7 +1710,7 @@ the strength of the linear relationship easy to read.
 
 Correlation of $+1$ means $X$ and $Y$ move perfectly in sync (one is a positive
 linear function of the other). $-1$ means perfectly opposite. $0$ means no linear
-relationship — but they could still be nonlinearly dependent.
+relationship, but they could still be nonlinearly dependent.
 
 ## The Formula
 
@@ -1752,13 +1749,13 @@ $|\rho| = 1$ iff $Y = aX + b$ with probability 1 (exactly linear).
 THEORY["mv.expectation_joint"] = r"""## Why This Exists
 
 With multiple random variables, we often need expectations of functions involving
-both — E[XY], E[X+Y], E[g(X,Y)]. The rules here are the multi-variable versions
+both: E[XY], E[X+Y], E[g(X,Y)]. The rules here are the multi-variable versions
 of the single-variable LOTUS and linearity principles.
 
 ## Intuition
 
 Linearity of expectation is the most powerful tool in probability: the expected
-value of a sum is the sum of the expected values — always, with no independence
+value of a sum is the sum of the expected values, always, with no independence
 required. For products, independence is needed.
 
 ## The Formulas
@@ -1799,7 +1796,7 @@ THEORY["mv.conditional_expectation"] = r"""## Why This Exists
 
 $E[Y | X=x]$ is the expected value of $Y$ given that we know $X=x$.
 The tower property $E[Y] = E[E[Y|X]]$ is one of the most powerful tools in
-probability — it lets you compute expected values in stages.
+probability: it lets you compute expected values in stages.
 
 ## Intuition
 
@@ -1813,7 +1810,7 @@ means, weighted by the probability of each $X$ value.
 
 $$E[Y|X=x] = \int y\,f_{Y|X}(y|x)\,dy$$
 
-$E[Y|X]$ is a **random variable** — a function of the random variable $X$.
+$E[Y|X]$ is a **random variable**: a function of the random variable $X$.
 
 **Tower / Law of Total Expectation:**
 
@@ -1827,9 +1824,9 @@ over $X$.
 A random variable $N$ is Uniform on $\{1, 2, 3\}$. Given $N=n$, $X$ is
 Uniform$(0, n)$. Find $E[X]$.
 
-**Step 1** — conditional: $E[X|N=n] = n/2$.
+**Step 1**: conditional: $E[X|N=n] = n/2$.
 
-**Step 2** — tower:
+**Step 2**: tower:
 
 $$E[X] = E\!\left[\frac{N}{2}\right] = \frac{E[N]}{2} = \frac{2}{2} = 1$$
 
@@ -1838,7 +1835,7 @@ where $E[N] = (1+2+3)/3 = 2$.
 ## Exam Gotchas
 
 - $E[Y|X=x]$ is a **number** (for a specific $x$). $E[Y|X]$ is a **random variable**.
-- The tower property works even when $X$ is continuous — just use the marginal
+- The tower property works even when $X$ is continuous, just use the marginal
   density of $X$ as the "weight".
 - Exam favorite: "Find $E[X]$ using iterated expectation" when $X$ depends on
   a latent variable."""
@@ -1890,7 +1887,7 @@ $$\text{Var}(X) = \lambda p(1-p) + \lambda p^2 = \lambda p$$
 
 ## Exam Gotchas
 
-- Both terms are non-negative → Var$(Y) \geq$ Var$(E[Y|X])$ always.
+- Both terms are non-negative -> Var$(Y) \geq$ Var$(E[Y|X])$ always.
 - A negative result means arithmetic error.
 - The two "E" and "Var" operators alternate: E[Var], Var[E]."""
 
@@ -1898,7 +1895,7 @@ THEORY["mv.sums"] = r"""## Why This Exists
 
 In insurance and finance, you often deal with totals: total claims, total returns.
 The distribution of a sum of independent variables is determined by multiplying
-their MGFs — a powerful, unified approach.
+their MGFs: a powerful, unified approach.
 
 ## Intuition
 
@@ -1944,7 +1941,7 @@ Key results like "minimum of exponentials" have simple closed-form answers.
 ## Intuition
 
 Changing from $(X,Y)$ to $(U,V)$ stretches or compresses the probability density.
-The Jacobian determinant $|J|$ measures this local stretching factor — you divide
+The Jacobian determinant $|J|$ measures this local stretching factor; you divide
 by it to keep total probability equal to 1.
 
 ## The Formula
@@ -1974,14 +1971,14 @@ Expected time to first failure $= 1/6$ time units.
 
 ## Exam Gotchas
 
-- Always state the new support after transformation — it changes.
+- Always state the new support after transformation; it changes.
 - The Jacobian here is $|\partial(x,y)/\partial(u,v)|$ (of the inverse map), not
   the forward map.
 - Minimum of exponentials: rates add (not means)."""
 
 THEORY["mv.order_statistics"] = r"""## Why This Exists
 
-Order statistics capture extremes — the maximum, minimum, or $k$-th smallest
+Order statistics capture extremes: the maximum, minimum, or $k$-th smallest
 value in a random sample. The maximum of $n$ component lifetimes is the system
 lifetime (parallel system). The minimum is the lifetime of a series system.
 
@@ -1990,7 +1987,7 @@ lifetime (parallel system). The minimum is the lifetime of a series system.
 Draw $n$ values from a distribution. Sort them: $X_{(1)} \leq X_{(2)} \leq \cdots \leq X_{(n)}$.
 The largest is $X_{(n)}$ (maximum), the smallest is $X_{(1)}$ (minimum).
 
-$P(\text{max} \leq x) = P(\text{all values} \leq x) = [F(x)]^n$ — all must be below $x$.
+$P(\text{max} \leq x) = P(\text{all values} \leq x) = [F(x)]^n$; all must be below $x$.
 
 ## The Formulas
 
@@ -2025,7 +2022,7 @@ THEORY["mv.clt"] = r"""## Why This Exists
 
 The Central Limit Theorem (CLT) is the mathematical foundation for why the Normal
 distribution appears everywhere in statistics. It guarantees that sums of many
-independent random variables become approximately normal — regardless of the
+independent random variables become approximately normal, regardless of the
 original distribution.
 
 ## Intuition
@@ -2064,7 +2061,7 @@ $$P(S_{400} > 210{,}000) = P\!\left(Z > \frac{210{,}000 - 200{,}000}{4{,}000}\ri
 
 ## Exam Gotchas
 
-- CLT is an approximation — valid for large $n$ only. The exam will specify large $n$.
+- CLT is an approximation: valid for large $n$ only. The exam will specify large $n$.
 - $\text{Var}(S_n) = n\sigma^2$, not $n\sigma$. Standard deviation is $\sigma\sqrt{n}$.
 - For sample means: $\text{SD}(\bar{X}) = \sigma/\sqrt{n}$ (divide by $\sqrt{n}$, not multiply)."""
 
@@ -2072,7 +2069,7 @@ THEORY["mv.moment_inequalities"] = r"""## Why This Exists
 
 Sometimes you don't know the exact distribution, only the mean or variance.
 Markov's and Chebyshev's inequalities give probability bounds using only these
-partial summaries — no distribution assumed.
+partial summaries, no distribution assumed.
 
 ## Intuition
 
@@ -2109,9 +2106,9 @@ So $P(X \geq 16) \leq P(|X-10| \geq 6) \leq 1/9$.
 ## Exam Gotchas
 
 - **Markov requires $X \geq 0$.** Never apply it to a variable that can be negative.
-- Chebyshev gives an **upper bound** only — and often a loose one.
-- "At least $k$ standard deviations away" → Chebyshev with $k$.
-  "At least $a$ in absolute value" → use Chebyshev with $c = a$ and $\sigma^2$."""
+- Chebyshev gives an **upper bound** only, and often a loose one.
+- "At least $k$ standard deviations away" -> Chebyshev with $k$.
+  "At least $a$ in absolute value" -> use Chebyshev with $c = a$ and $\sigma^2$."""
 
 
 def main() -> None:

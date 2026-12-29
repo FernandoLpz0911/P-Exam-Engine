@@ -1,4 +1,4 @@
-"""P7.6 — Ablation: FSRS-only vs FSRS+DKT next-concept selection.
+"""Ablation: FSRS-only vs FSRS+DKT next-concept selection.
 
 Generates a self-contained simulation:
 1. Synthetic warmup interactions → temp DB → train DKT → load weights.
@@ -7,7 +7,7 @@ Generates a self-contained simulation:
    - DKT-hybrid: select by (1 − P_dkt) × exam_weight_tier
 3. Track readiness over steps for both; return data for plotting.
 
-Everything runs in isolated temp paths — no DB or checkpoint pollution.
+Everything runs in isolated temp paths: no DB or checkpoint pollution.
 """
 from __future__ import annotations
 
@@ -62,7 +62,7 @@ def _dkt_predict_batch(
 def _simulate(
     policy: str,                      # "fsrs" | "dkt"
     concepts: list[Concept],
-    model: torch.nn.Module | None,    # DKT model (loaded weights); None → FSRS-only
+    model: torch.nn.Module | None,    # DKT model (loaded weights); None -> FSRS-only
     concept_index: dict[str, int],
     n_steps: int,
     rng: random.Random,
@@ -202,7 +202,7 @@ def run_ablation(
     )
     dkt_log = _simulate(
         "dkt", concepts, model, concept_index,
-        n_trial_steps, random.Random(seed + 1),   # same RNG seed → same student luck
+        n_trial_steps, random.Random(seed + 1),   # same RNG seed -> same student luck
         base_accuracy, improvement_rate, device,
     )
 

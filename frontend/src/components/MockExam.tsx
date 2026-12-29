@@ -170,7 +170,7 @@ export default function MockExam() {
             &nbsp;·&nbsp;
             {fmtTime(result.elapsed_s)} elapsed
             &nbsp;·&nbsp;
-            {pass ? '≥ 70% — PASS' : '< 70% — keep studying'}
+            {pass ? 'Pass (70% or more)' : 'Below 70%, keep studying'}
           </span>
         </div>
 
@@ -270,7 +270,7 @@ export default function MockExam() {
             className={`me-flag-btn ${flagged.has(prob.item_id) ? 'active' : ''}`}
             onClick={() => toggleFlag(prob.item_id)}
           >
-            {flagged.has(prob.item_id) ? '🚩 Flagged' : '⚑ Flag'}
+            {flagged.has(prob.item_id) ? 'Flagged' : 'Flag'}
           </button>
         </div>
 

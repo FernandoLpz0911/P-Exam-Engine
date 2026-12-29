@@ -1,4 +1,4 @@
-"""Phase 2 tests — FSRS scheduler, card state, mastery gate, policy, endpoints."""
+"""Tests for the FSRS scheduler, card state, mastery gate, policy, endpoints."""
 
 from datetime import datetime, timezone
 
@@ -126,7 +126,7 @@ class TestMastery:
     def test_concept_unlocks_after_prereqs_introduced(self, seeded_db):
         from engine.scheduler import mastery
 
-        # gp.axioms requires gp.set_theory — locked until set_theory has reps >= 1
+        # gp.axioms requires gp.set_theory: locked until set_theory has reps >= 1
         concepts = dao.get_all_concepts()
         before = {c.id for c in mastery.unlocked_concepts(concepts)}
         assert "gp.axioms" not in before
@@ -156,7 +156,7 @@ class TestPolicy:
                 cs = store.apply_rating(store.get_or_create(c.id), 3)
                 store.save(cs)
         # Now all concepts with no prereqs have future due dates, others are locked
-        # (They might still be available if due is in near future — skip exact assertion)
+        # (They might still be available if due is in near future; skip exact assertion)
         # Just verify it returns a Concept or None without crashing
         result = next_concept()
         assert result is None or hasattr(result, "id")

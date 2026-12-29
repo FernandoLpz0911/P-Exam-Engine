@@ -1,4 +1,4 @@
-"""Phase 0 smoke tests — verify the scaffold and health endpoint are working."""
+"""Tests for the health endpoint."""
 
 import importlib
 

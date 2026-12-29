@@ -1,7 +1,7 @@
 """
-Phase 4 tests — deterministic feedback module.
+Tests for the deterministic feedback module.
 
-P4.5 (non-negotiable): solve() final answer matches generate() correct_answer
+solve() final answer matches generate() correct_answer
 for every generator kind/ask, at the same params.
 """
 from __future__ import annotations
@@ -17,8 +17,7 @@ from engine.feedback.solve import solve
 from engine.generation.base import generate
 from engine.main import app
 
-# ── Helpers ───────────────────────────────────────────────────────────────────
-
+# Helpers
 TOL = 5e-4  # generous: both sides round to 4dp so max drift is 1e-4
 
 
@@ -27,7 +26,7 @@ def _crosscheck(kind: str, ask: str, ranges: dict, seed: int = 42) -> None:
     problem = generate(kind, ask, ranges, seed)
     solved = solve(kind, ask, problem.params)
     assert not math.isnan(solved.answer), (
-        f"solve({kind}/{ask}) returned NaN — missing solver?"
+        f"solve({kind}/{ask}) returned NaN: missing solver?"
     )
     assert abs(solved.answer - problem.correct_answer) <= TOL, (
         f"Crosscheck FAILED for {kind}/{ask}: "
@@ -36,12 +35,11 @@ def _crosscheck(kind: str, ask: str, ranges: dict, seed: int = 42) -> None:
     assert len(solved.steps) >= 1, "Solved must have at least one step"
 
 
-# ── P4.5 cross-check: every generator kind/ask ───────────────────────────────
-
+# Cross-check: every generator kind/ask
 class TestCrosscheck:
     """solve() answer == generate() correct_answer for every (kind, ask) pair."""
 
-    # — Discrete —
+    # Discrete
 
     def test_bernoulli_mean(self):
         _crosscheck("bernoulli", "mean", {"p": [0.1, 0.9]})
@@ -118,7 +116,7 @@ class TestCrosscheck:
     def test_discrete_uniform_pmf_eq(self):
         _crosscheck("discrete_uniform", "pmf_eq", {"n": [4, 12]})
 
-    # — Continuous —
+    # Continuous
 
     def test_continuous_uniform_prob_interval(self):
         _crosscheck(
@@ -203,7 +201,7 @@ class TestCrosscheck:
     def test_chisquare_variance(self):
         _crosscheck("chisquare", "variance", {"k": [1, 10]})
 
-    # — General probability —
+    #: General probability:
 
     def test_set_ie_union_prob(self):
         _crosscheck("set_inclusion_exclusion", "union_prob", {})
@@ -294,7 +292,7 @@ class TestCrosscheck:
     def test_percentile_median(self):
         _crosscheck("percentile", "median", {})
 
-    # — Multivariate —
+    # Multivariate
 
     def test_joint_basics_normalize(self):
         _crosscheck("joint_basics", "normalize_constant", {})
@@ -366,8 +364,7 @@ class TestCrosscheck:
         _crosscheck("chebyshev", "markov_bound", {})
 
 
-# ── Misconception taxonomy completeness ───────────────────────────────────────
-
+# Misconception taxonomy completeness
 class TestMisconceptions:
     def test_all_tags_have_notes(self):
         required = {
@@ -387,7 +384,7 @@ class TestMisconceptions:
         assert note == NOTE_MAP["generic"]
 
     def test_complement_identified(self):
-        # answer=0.3 → distractor 0.7 = 1-0.3 → complement
+        # answer=0.3 -> distractor 0.7 = 1-0.3 -> complement
         tag = identify_tag("binomial", "pmf_eq", {"n": 10, "p": 0.3, "k": 3},
                            user_val=0.7, correct_val=0.3)
         assert tag == "complement"
@@ -409,8 +406,7 @@ class TestMisconceptions:
         assert tag == "ignored_without_replacement"
 
 
-# ── compose_feedback ─────────────────────────────────────────────────────────
-
+# compose_feedback
 class TestComposeFeedback:
     def test_wrong_answer_has_note_and_steps(self):
         params = {"n": 10, "p": 0.3, "k": 3}
@@ -440,8 +436,7 @@ class TestComposeFeedback:
         assert "solution_steps" in fb
 
 
-# ── P4.7 retry queue unit tests ──────────────────────────────────────────────
-
+# Retry queue unit tests
 class TestRetryQueue:
     def setup_method(self):
         from engine.scheduler import retry
@@ -500,8 +495,7 @@ class TestRetryQueue:
         assert retry.pending() == 0
 
 
-# ── Endpoint integration (P4.6) ───────────────────────────────────────────────
-
+# Endpoint integration
 client = TestClient(app)
 
 

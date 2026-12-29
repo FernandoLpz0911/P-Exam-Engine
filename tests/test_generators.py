@@ -1,4 +1,4 @@
-"""Phase 3 tests — problem generator answer-key and invariant checks.
+"""Tests for the problem generator answer-key and invariant checks.
 
 Every generator × every ask is tested with a fixed seed so the correct answer
 can be compared to an independently computed value. The cross-check invariant
@@ -399,7 +399,7 @@ class TestReproducibility:
         assert p1.params != p2.params or p1.correct_answer != p2.correct_answer
 
 
-class TestEndpointPhase3:
+class TestNextAndAnswerEndpoints:
     """Verify /next returns real problems and /answer grades them."""
 
     def test_next_returns_real_statement(self, seeded_db):

@@ -1,10 +1,6 @@
-"""Phase 5 tests — DKT knowledge tracing pipeline."""
+"""Tests for the DKT knowledge tracing pipeline."""
 from __future__ import annotations
 
-import math
-from pathlib import Path
-
-import pytest
 import torch
 from fastapi.testclient import TestClient
 
@@ -23,8 +19,7 @@ client = TestClient(app)
 M = len(load_index())  # 44
 
 
-# ── P5.2 — model shape ───────────────────────────────────────────────────────
-
+# Model shape
 class TestDKTModel:
     def test_output_shape(self):
         model = DKT(M)
@@ -48,8 +43,7 @@ class TestDKTModel:
         assert torch.allclose(out1, out2)
 
 
-# ── P5.1 — dataset encoding ───────────────────────────────────────────────────
-
+# Dataset encoding
 class TestDataset:
     def test_encode_sequence_shapes(self):
         seq = [(0, 1), (1, 0), (2, 1), (3, 1)]
@@ -62,7 +56,7 @@ class TestDataset:
     def test_encode_correct_hot(self):
         seq = [(5, 1), (10, 0)]
         x, target, t_idx = encode_sequence(seq, M)
-        # step 0 input: concept 5 correct → index 5
+        # step 0 input: concept 5 correct -> index 5
         assert x[0, 5].item() == 1.0
         assert x[0].sum().item() == 1.0
         # target: next step is_correct = 0
@@ -72,7 +66,7 @@ class TestDataset:
     def test_encode_incorrect_hot(self):
         seq = [(3, 0), (7, 1)]
         x, _, _ = encode_sequence(seq, M)
-        # step 0 input: concept 3 incorrect → index 3 + M
+        # step 0 input: concept 3 incorrect -> index 3 + M
         assert x[0, 3 + M].item() == 1.0
 
     def test_train_val_split_no_leakage(self):
@@ -95,8 +89,7 @@ class TestDataset:
         assert batch.mask[1].sum().item() == 1
 
 
-# ── P5.3 — training pipeline ──────────────────────────────────────────────────
-
+# Training pipeline
 class TestTrainPipeline:
     def test_train_with_synthetic(self, seeded_db):
         from engine.tracing.synthetic import seed_synthetic
@@ -110,7 +103,7 @@ class TestTrainPipeline:
 
     def test_train_too_few_sequences(self, seeded_db):
         from engine.tracing.train import train
-        # no interactions → not enough sequences
+        # no interactions -> not enough sequences
         result = train(n_epochs=3)
         assert result["epochs_run"] == 0
         assert "error" in result
@@ -133,11 +126,11 @@ class TestTrainPipeline:
         assert ckpt["n_concepts"] == M
 
 
-# ── P5.4 — inference ─────────────────────────────────────────────────────────
-
+# Inference
 class TestInference:
     def test_predict_returns_all_concepts(self, seeded_db, tmp_path, monkeypatch):
-        from engine.tracing import train as train_mod, infer as infer_mod
+        from engine.tracing import infer as infer_mod
+        from engine.tracing import train as train_mod
         ckpt_dir = tmp_path / "checkpoints"
         ckpt_dir.mkdir()
         best = ckpt_dir / "dkt_best.pt"
@@ -170,8 +163,7 @@ class TestInference:
         assert predict([]) is None
 
 
-# ── P5.5 — /train endpoint ────────────────────────────────────────────────────
-
+# /train endpoint
 class TestTrainEndpoint:
     def test_train_endpoint_not_enough_data(self, seeded_db):
         resp = client.post("/train")
@@ -184,15 +176,14 @@ class TestTrainEndpoint:
         from engine.tracing.synthetic import seed_synthetic
         seed_synthetic(n_sessions=10, steps_per_session=20)
         resp = client.post("/train", params={"n_epochs": 2})
-        # /train doesn't expose n_epochs param yet — that's fine, just check 200
+        # /train doesn't expose n_epochs param yet: that's fine, just check 200
         assert resp.status_code == 200
         data = resp.json()
         assert "n_interactions" in data
         assert "dkt_active" in data
 
 
-# ── P5.6 — /dkt/status endpoint ──────────────────────────────────────────────
-
+# /dkt/status endpoint
 class TestDKTStatus:
     def test_status_below_gate(self, seeded_db):
         resp = client.get("/dkt/status")
@@ -213,8 +204,7 @@ class TestDKTStatus:
             assert "reps" in s
 
 
-# ── P5.7 — synthetic data ────────────────────────────────────────────────────
-
+# Synthetic data
 class TestSyntheticData:
     def test_seed_inserts_correct_count(self, seeded_db):
         from engine.tracing.synthetic import seed_synthetic

@@ -42,7 +42,7 @@ def generate(kind: str, ask: str, ranges: dict, seed: int) -> Problem:
 
 
 def pick_ask(ask_list: list[str]) -> tuple[str, int]:
-    """Pick an ask type at random. Returns (ask, ask_seed) — both must be logged."""
+    """Pick an ask type at random. Returns (ask, ask_seed), both must be logged."""
     ask_seed = secrets.randbelow(2**31)
     rng = np.random.default_rng(ask_seed)
     return str(rng.choice(ask_list)), ask_seed
