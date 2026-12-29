@@ -26,7 +26,7 @@ from engine.db import dao
 from engine.db.connection import get_connection, init_db
 from engine.feedback.compose import compose_feedback
 from engine.feedback.solve import solve as _solve
-from engine.generation.base import generate, pick_ask
+from engine.generation.base import answer_key, generate, pick_ask
 from engine.generation.difficulty import filter_asks, max_tier_for_reps
 from engine.scheduler import policy, retry, store
 from engine.tracing import infer as dkt_infer
@@ -182,10 +182,7 @@ def get_next(session_id: int) -> NextOut:
         problem = generate(
             gen_spec["kind"], ask, gen_spec["params"], problem_seed
         )
-        ca = problem.correct_answer
-        correct_answer_str = (
-            f"{ca:.4f}" if isinstance(ca, (int, float)) else str(ca)
-        )
+        correct_answer_str = answer_key(problem)
         item_id = dao.log_shown(
             session_id=session_id,
             concept_id=concept.id,
@@ -555,10 +552,7 @@ def start_mock_exam(n: int = 30) -> dict:
         problem = generate(
             gen_spec["kind"], ask, gen_spec["params"], problem_seed
         )
-        ca = problem.correct_answer
-        correct_answer_str = (
-            f"{ca:.4f}" if isinstance(ca, (int, float)) else str(ca)
-        )
+        correct_answer_str = answer_key(problem)
         item_id = dao.log_shown(
             session_id=session_id,
             concept_id=concept.id,
@@ -668,16 +662,12 @@ def post_ablation_chart() -> object:
     return Response(content=png, media_type="image/png")
 
 
-def _grade_answer(
-    user_answer: str,
-    correct_answer: str,
-    tolerance: float = 1e-4,
-) -> bool:
-    """Exact string match (MC) or float within tolerance (numeric)."""
+def _grade_answer(user_answer: str, correct_answer: str) -> bool:
+    """Whether the chosen option is the right one. The same number written differently counts."""
     if user_answer.strip() == correct_answer.strip():
         return True
     try:
-        return abs(float(user_answer) - float(correct_answer)) <= tolerance
+        return float(user_answer) == float(correct_answer)
     except ValueError:
         return False
 
