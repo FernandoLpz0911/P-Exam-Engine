@@ -1,7 +1,6 @@
-"""P7.6 — Ablation tests."""
+"""Ablation tests."""
 from __future__ import annotations
 
-import pytest
 from fastapi.testclient import TestClient
 
 from engine.main import app
@@ -29,7 +28,7 @@ class TestAblation:
             n_trial_steps=40, hidden=16, n_epochs=3, seed=1,
         )
         fsrs = result["fsrs_only"]
-        # skill improves monotonically → readiness should trend upward
+        # skill improves monotonically -> readiness should trend upward
         assert fsrs[-1]["readiness"] >= fsrs[0]["readiness"]
 
     def test_each_step_has_required_keys(self, seeded_db):
@@ -54,7 +53,7 @@ class TestAblation:
         assert isinstance(auc, float)
 
     def test_same_rng_seed_both_policies(self, seeded_db):
-        """Both policies start from same skill level — only selection differs."""
+        """Both policies start from same skill level, only selection differs."""
         from engine.analytics.ablation import run_ablation
         result = run_ablation(
             n_warmup_sessions=4, n_warmup_steps=8,

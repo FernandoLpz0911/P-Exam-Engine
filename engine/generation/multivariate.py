@@ -137,7 +137,7 @@ def gen_independence_rv(ask: str, ranges: dict, seed: int) -> Problem:
         )
         col_sum = round(float(table[0, 0] + table[0, 1]), 4)
         wrongs = [round(actual * 2, 4), round(ans / 2, 4), col_sum]
-        ans = actual  # P(X=0,Y=0), which should equal px[0]*py[0] — the "independent" answer
+        ans = actual  # P(X=0,Y=0), which should equal px[0]*py[0]; the "independent" answer
     else:
         raise ValueError(f"Unknown ask '{ask}' for independence_rv")
 
@@ -323,7 +323,7 @@ def gen_sum_distribution(ask: str, ranges: dict, seed: int) -> Problem:
     n = int(rng.integers(2, 6))
     lam = round(float(rng.uniform(0.5, 3.0)), 2)
 
-    # S = X₁ + ... + Xₙ, Xᵢ ~ Exp(λ) iid → S ~ Gamma(n, 1/λ)
+    # S = X₁ + ... + Xₙ, Xᵢ ~ Exp(λ) iid -> S ~ Gamma(n, 1/λ)
     mean_s = round(n / lam, 4)
     var_s = round(n / lam ** 2, 4)
 
@@ -399,7 +399,7 @@ def gen_clt(ask: str, ranges: dict, seed: int) -> Problem:
 
     extra: dict = {}
     if ask == "clt_prob":
-        # P(X̄ ≤ c) — approximate using CLT
+        # P(X̄ ≤ c): approximate using CLT
         c = round(mu * rng.uniform(0.8, 1.2), 2)
         z = round((c - mu) / (sigma2 / n) ** 0.5, 4)
         extra = {"c": c, "z": z}

@@ -1,4 +1,4 @@
-"""FastAPI application — HTTP entry point for all engine services.
+"""FastAPI application: HTTP entry point for all engine services.
 
 Connects the scheduler (FSRS), problem generator, feedback composer, DKT
 inference, readiness scoring, and mock-exam grading behind a single REST API.
@@ -203,14 +203,14 @@ def get_next(session_id: int) -> NextOut:
             is_new_concept=is_new_concept,
         )
 
-    # Null-generator concept — placeholder
+    # Null-generator concept: placeholder
     item_id = dao.log_shown(session_id, concept.id)
     return NextOut(
         item_id=item_id,
         concept_id=concept.id,
         concept_name=concept.name,
         statement=(
-            f"{concept.name} — "
+            f"{concept.name}: "
             f"{concept.summary or '(review this concept)'}"
         ),
         choices=None,
@@ -231,7 +231,7 @@ def post_answer(body: AnswerIn) -> AnswerOut:
     if body.grade is not None:
         if body.grade not in (1, 2, 3, 4):
             raise HTTPException(
-                status_code=422, detail="grade must be 1–4"
+                status_code=422, detail="grade must be 1-4"
             )
         grade = body.grade
         is_correct = None
@@ -283,13 +283,13 @@ class HintOut(BaseModel):
 
 @app.get("/hint/{item_id}", response_model=HintOut)
 def get_hint(item_id: int) -> HintOut:
-    """Return all solution steps except the final answer — for in-question scaffolding."""
+    """Return all solution steps except the final answer, for in-question scaffolding."""
     details = dao.get_interaction_details(item_id)
     if not details or ":" not in details["problem_kind"]:
         raise HTTPException(status_code=404, detail="No hint available for this item")
     kind, ask = details["problem_kind"].split(":", 1)
     solved = _solve(kind, ask, details["params"])
-    # Never reveal last step — it contains the final numerical answer
+    # Never reveal last step: it contains the final numerical answer
     hint_steps = solved.steps[:-1] if len(solved.steps) > 1 else []
     return HintOut(hint_steps=hint_steps, total=len(hint_steps))
 
@@ -301,7 +301,7 @@ class SolutionOut(BaseModel):
 
 @app.get("/solution/{item_id}", response_model=SolutionOut)
 def get_solution(item_id: int) -> SolutionOut:
-    """Return the full worked solution for an item without grading — for cold-attempt review."""
+    """Return the full worked solution for an item without grading, for cold-attempt review."""
     details = dao.get_interaction_details(item_id)
     if not details or ":" not in details["problem_kind"]:
         raise HTTPException(status_code=404, detail="No solution available for this item")
@@ -620,7 +620,7 @@ def grade_mock_exam(body: MockExamGradeIn) -> dict:
         score=score,
         n_questions=n_total,
         passing_score=0.70,
-        notes=f"Timed mock exam — {body.elapsed_s}s",
+        notes=f"Timed mock exam: {body.elapsed_s}s",
     )
     dao.close_session(body.session_id)
 

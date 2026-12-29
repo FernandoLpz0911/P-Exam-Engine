@@ -1,4 +1,4 @@
-"""P7.1 — Readiness score: DKT P(correct) × category bands × tiers → 0–1.
+"""Readiness score: DKT P(correct) × category bands × tiers -> 0-1.
 
 Formula (from KNOWLEDGE_TRACING_DKT.md §5):
     readiness = Σ_category  band_weight(c) ·
@@ -42,7 +42,7 @@ def compute_readiness(
     concepts: list[Concept],
     p_correct: dict[str, float] | None = None,
 ) -> tuple[float, dict]:
-    """Compute the readiness score (0–1) and per-category detail.
+    """Compute the readiness score (0-1) and per-category detail.
 
     Args:
         concepts:  all Concept objects (from dao.get_all_concepts())

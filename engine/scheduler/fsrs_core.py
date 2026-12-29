@@ -1,8 +1,8 @@
-"""FSRS-5 core math — pure NumPy implementation.
+"""FSRS-5 core math: pure NumPy implementation.
 
 Implements the forgetting curve and interval formula from the FSRS spec.
 The stability update functions are left to the `fsrs` library (py-fsrs),
-which this module cross-tests against in tests/test_phase2.py.
+which this module cross-tests against in tests/test_scheduler.py.
 """
 from __future__ import annotations
 

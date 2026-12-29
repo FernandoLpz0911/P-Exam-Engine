@@ -1,5 +1,5 @@
 """
-Deterministic feedback system — no LLM involved.
+Deterministic feedback system: no LLM involved.
 
 Three modules work together:
   solve.py          Re-computes the problem using the same math as the generator

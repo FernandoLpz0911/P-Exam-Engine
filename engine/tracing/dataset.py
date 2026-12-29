@@ -1,7 +1,7 @@
-"""P5.1 — SQLite interactions → padded DKT sequences.
+"""SQLite interactions -> padded DKT sequences.
 
 Each session becomes one sequence of (concept_index, is_correct) steps.
-Encoding: step t → 2M one-hot, where index = concept_idx if correct else
+Encoding: step t -> 2M one-hot, where index = concept_idx if correct else
 concept_idx + M.  Target at step t = is_correct of step t+1, gathered at
 concept_index of step t+1.  Padded steps are masked out of the loss.
 """
@@ -17,10 +17,10 @@ from engine.tracing.concept_index import load as load_index
 
 
 class DKTBatch(NamedTuple):
-    inputs: torch.Tensor    # (B, T, 2M)  — one-hot encoded history
-    targets: torch.Tensor   # (B, T)      — 0/1 next-step outcome
-    t_indices: torch.Tensor # (B, T)      — concept index of next step (for gather)
-    mask: torch.Tensor      # (B, T) bool — True where step is valid
+    inputs: torch.Tensor    # (B, T, 2M); one-hot encoded history
+    targets: torch.Tensor   # (B, T); 0/1 next-step outcome
+    t_indices: torch.Tensor # (B, T); concept index of next step (for gather)
+    mask: torch.Tensor      # (B, T) bool; True where step is valid
 
 
 def load_sequences(
@@ -60,9 +60,9 @@ def encode_sequence(
     """Encode one session sequence into tensors (before padding).
 
     Returns:
-        x      — (T-1, 2M) float one-hot input
-        target — (T-1,)    float 0/1 next-step outcome
-        t_idx  — (T-1,)    long  next-step concept index (for loss gather)
+        x: (T-1, 2M) float one-hot input
+        target: (T-1,)    float 0/1 next-step outcome
+        t_idx: (T-1,)    long  next-step concept index (for loss gather)
     """
     M = n_concepts
     T = len(seq)

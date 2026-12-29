@@ -170,7 +170,7 @@ export default function MockExam() {
             &nbsp;·&nbsp;
             {fmtTime(result.elapsed_s)} elapsed
             &nbsp;·&nbsp;
-            {pass ? '≥ 70% — PASS' : '< 70% — keep studying'}
+            {pass ? 'Pass (70% or more)' : 'Below 70%, keep studying'}
           </span>
         </div>
 
@@ -208,7 +208,7 @@ export default function MockExam() {
                   <span className="me-concept-name">{prob?.concept_name}</span>
                   {!r.is_correct && (
                     <span className="me-answers">
-                      Your: <em>{r.user_answer || '—'}</em>
+                      Your: <em>{r.user_answer || 'no answer'}</em>
                       &nbsp;Correct: <strong>{r.correct_answer}</strong>
                     </span>
                   )}
@@ -270,7 +270,7 @@ export default function MockExam() {
             className={`me-flag-btn ${flagged.has(prob.item_id) ? 'active' : ''}`}
             onClick={() => toggleFlag(prob.item_id)}
           >
-            {flagged.has(prob.item_id) ? '🚩 Flagged' : '⚑ Flag'}
+            {flagged.has(prob.item_id) ? 'Flagged' : 'Flag'}
           </button>
         </div>
 

@@ -1,5 +1,5 @@
 """
-Deep Knowledge Tracing (DKT) — optional ML layer on top of FSRS.
+Deep Knowledge Tracing (DKT), optional ML layer on top of FSRS.
 
 Only activates once DKT_MIN_INTERACTIONS have been logged AND the latest
 checkpoint achieves val_AUC >= DKT_MIN_AUC (both set in engine/config.py).

@@ -1,4 +1,4 @@
-"""P5.7 — Generate synthetic interaction data to validate the DKT training pipeline.
+"""Generate synthetic interaction data to validate the DKT training pipeline.
 
 Simulates a student who starts weak and improves over time.  Writes directly
 to the interaction and session tables so `train.py` can run immediately.

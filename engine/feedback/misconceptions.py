@@ -1,5 +1,5 @@
 """
-Misconception taxonomy: distractor tag → explanatory note.
+Misconception taxonomy: distractor tag -> explanatory note.
 Also provides best-effort identification of which misconception a wrong answer represents.
 """
 from __future__ import annotations
@@ -11,7 +11,7 @@ NOTE_MAP: dict[str, str] = {
     ),
     "tail_flip": (
         "You computed the wrong tail. If asked P(X ≥ k), use 1 - P(X ≤ k-1); "
-        "if asked P(X ≤ k), use the CDF directly — do not subtract from 1."
+        "if asked P(X ≤ k), use the CDF directly; do not subtract from 1."
     ),
     "var_sd_swap": (
         "You swapped variance and standard deviation. "
@@ -23,7 +23,7 @@ NOTE_MAP: dict[str, str] = {
         "Double-check whether the problem asks for E[X] (the mean) or Var(X) (the variance)."
     ),
     "off_by_one": (
-        "You are off by one. Check the support boundary carefully — "
+        "You are off by one. Check the support boundary carefully; "
         "the sum or CDF may start at 0, not 1, or the index k differs by ±1."
     ),
     "forgot_normalization": (
@@ -35,7 +35,7 @@ NOTE_MAP: dict[str, str] = {
         "Use P(A∩B) = P(A|B)·P(B) instead of P(A)·P(B)."
     ),
     "ignored_without_replacement": (
-        "Sampling is without replacement here — use the hypergeometric distribution, "
+        "Sampling is without replacement here: use the hypergeometric distribution, "
         "not the binomial. The binomial applies only when sampling with replacement."
     ),
     "wrong_param_form": (

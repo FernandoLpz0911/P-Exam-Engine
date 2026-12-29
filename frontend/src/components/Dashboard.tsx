@@ -11,9 +11,9 @@ function stateTag(state: string) {
   return <span className={cls}>{state}</span>
 }
 
-/** Bar capped at 30 days — FSRS stability beyond 30d gets no visual distinction. */
+/** Bar capped at 30 days: FSRS stability beyond 30d gets no visual distinction. */
 function stabilityBar(stability: number | null) {
-  if (stability === null) return <span className="db-bar-empty">—</span>
+  if (stability === null) return <span className="db-bar-empty">none</span>
   const pct = Math.min(100, (stability / 30) * 100)
   return (
     <div className="db-bar-wrap" title={`${stability.toFixed(1)} days`}>
@@ -24,7 +24,7 @@ function stabilityBar(stability: number | null) {
 }
 
 function formatDue(due: string | null) {
-  if (!due) return <span className="muted">—</span>
+  if (!due) return <span className="muted">none</span>
   const d = new Date(due)
   const now = new Date()
   const diffH = (d.getTime() - now.getTime()) / 3_600_000
@@ -202,7 +202,7 @@ export default function Dashboard() {
             className="db-input"
             type="number"
             min="0" max="1" step="0.01"
-            placeholder="Score (0–1, e.g. 0.72)"
+            placeholder="Score (0-1, e.g. 0.72)"
             value={examScore}
             onChange={(e) => setExamScore(e.target.value)}
           />
@@ -299,7 +299,7 @@ export default function Dashboard() {
                       <td className={`mono ${cls}`}>{mins}:{secs}</td>
                       <td className="mono">{t.n_answered}</td>
                       <td className={`mono ${t.pct_over_target > 0 ? cls : ''}`}>
-                        {t.pct_over_target > 0 ? `${t.pct_over_target}%` : '—'}
+                        {t.pct_over_target > 0 ? `${t.pct_over_target}%` : 'none'}
                       </td>
                       <td>
                         <div className="db-timing-bar-wrap">

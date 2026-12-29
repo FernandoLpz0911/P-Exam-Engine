@@ -15,7 +15,7 @@ def load(
 ) -> None:
     """Load concept graph into SQLite and generate the DKT concept index.
 
-    Idempotent — safe to re-run after updating the seed file.
+    Idempotent: safe to re-run after updating the seed file.
     Raises ValueError on cycles or dangling prerequisites.
     """
     data = json.loads(seed_path.read_text(encoding="utf-8"))
