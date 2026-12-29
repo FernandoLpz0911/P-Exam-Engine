@@ -208,7 +208,7 @@ export default function MockExam() {
                   <span className="me-concept-name">{prob?.concept_name}</span>
                   {!r.is_correct && (
                     <span className="me-answers">
-                      Your: <em>{r.user_answer || '—'}</em>
+                      Your: <em>{r.user_answer || 'no answer'}</em>
                       &nbsp;Correct: <strong>{r.correct_answer}</strong>
                     </span>
                   )}
