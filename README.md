@@ -12,15 +12,15 @@ This was the first version. The same idea now covers several courses in
 
 ## How it works
 
-1. **Pick a topic.** 44 topics are linked by prerequisites. FSRS, a spaced repetition algorithm,
+1. Pick a topic. 44 topics are linked by prerequisites. FSRS, a spaced repetition algorithm,
    estimates which ones you are about to forget. Those come first, weighted by how much they count
    on the exam.
-2. **Write a problem.** A seeded generator draws the numbers and computes the answer with SciPy or a
+2. Write a problem. A seeded generator draws the numbers and computes the answer with SciPy or a
    closed-form formula, so any problem can be rebuilt from its seed.
-3. **Grade and explain.** The worked solution is built from the same numbers. Wrong choices stand for
+3. Grade and explain. The worked solution is built from the same numbers. Wrong choices stand for
    specific mistakes, such as reporting the standard deviation instead of the variance, and the
    feedback names the mistake.
-4. **Update.** The answer sets the next review date. A missed question type comes back within a few
+4. Update. The answer sets the next review date. A missed question type comes back within a few
    questions.
 
 New topics start with an attempt before the theory is shown. Harder question types unlock after 3 and
@@ -57,15 +57,13 @@ for each question type ends on the graded answer.
 
 ## Layout
 
-| Folder | What is in it |
-|---|---|
-| `engine/generation/` | Question generators |
-| `engine/feedback/` | Worked solutions and notes on common mistakes |
-| `engine/scheduler/` | FSRS scheduling and the choice of the next topic |
-| `engine/tracing/` | Knowledge tracing model and training |
-| `engine/analytics/` | Readiness score, charts, and a comparison of the two topic pickers |
-| `data/` | Topics, prerequisites and theory notes |
-| `frontend/` | React and TypeScript app |
+- `engine/generation/`: Question generators
+- `engine/feedback/`: Worked solutions and notes on common mistakes
+- `engine/scheduler/`: FSRS scheduling and the choice of the next topic
+- `engine/tracing/`: Knowledge tracing model and training
+- `engine/analytics/`: Readiness score, charts, and a comparison of the two topic pickers
+- `data/`: Topics, prerequisites and theory notes
+- `frontend/`: React and TypeScript app
 
 ## License
 
