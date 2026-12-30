@@ -1,10 +1,29 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import katex from 'katex'
 import { api } from '../api'
+import { examSeconds, formatTime } from '../exam'
 import type { MockExamProblem, MockExamResult } from '../types'
 import './MockExam.css'
 
-const EXAM_SECONDS = 3 * 60 * 60  // 3 hours
+const STORAGE_KEY = 'mock-exam'
+
+/** Kept in this tab so a refresh or a look at another page does not lose the exam. */
+interface SavedExam {
+  sessionId: number
+  problems: MockExamProblem[]
+  answers: Record<number, string>
+  flagged: number[]
+  currentIdx: number
+  startedAt: number
+}
+
+function loadSaved(): SavedExam | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? 'null') as SavedExam | null
+  } catch {
+    return null
+  }
+}
 
 /** Render KaTeX math in text. Display ($$) runs before inline ($) to avoid partial matches. */
 function renderMath(text: string): string {
@@ -19,55 +38,56 @@ function renderMath(text: string): string {
   return out
 }
 
-function fmtTime(s: number): string {
-  const h = Math.floor(s / 3600)
-  const m = Math.floor((s % 3600) / 60)
-  const sec = s % 60
-  return `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`
-}
-
 type Phase = 'idle' | 'loading' | 'exam' | 'grading' | 'results' | 'error'
 
 export default function MockExam() {
-  const [phase, setPhase] = useState<Phase>('idle')
+  const [saved] = useState(loadSaved)
+  const [phase, setPhase] = useState<Phase>(saved ? 'exam' : 'idle')
   const [nQuestions, setNQuestions] = useState(30)
-  const [problems, setProblems] = useState<MockExamProblem[]>([])
-  const [sessionId, setSessionId] = useState<number | null>(null)
-  const [answers, setAnswers] = useState<Record<number, string>>({})  // item_id → choice
-  const [flagged, setFlagged] = useState<Set<number>>(new Set())
-  const [currentIdx, setCurrentIdx] = useState(0)
-  const [timeLeft, setTimeLeft] = useState(EXAM_SECONDS)
+  const [problems, setProblems] = useState<MockExamProblem[]>(saved?.problems ?? [])
+  const [sessionId, setSessionId] = useState<number | null>(saved?.sessionId ?? null)
+  const [answers, setAnswers] = useState<Record<number, string>>(saved?.answers ?? {})  // item_id → choice
+  const [flagged, setFlagged] = useState<Set<number>>(new Set(saved?.flagged))
+  const [currentIdx, setCurrentIdx] = useState(saved?.currentIdx ?? 0)
+  const [startedAt, setStartedAt] = useState(saved?.startedAt ?? 0)
+  const [now, setNow] = useState(() => Date.now())
+  const [confirming, setConfirming] = useState(false)
   const [result, setResult] = useState<MockExamResult | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const startTime = useRef<number>(Date.now())
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
-  const stopTimer = () => {
-    if (timerRef.current) clearInterval(timerRef.current)
-  }
+  // Measured from the start time, because browsers slow timers down in a background tab.
+  const limit = examSeconds(problems.length)
+  const elapsed = Math.min(limit, Math.max(0, Math.floor((now - startedAt) / 1000)))
+  const timeLeft = limit - elapsed
+
+  useEffect(() => {
+    if (phase !== 'exam') return
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [phase])
+
+  useEffect(() => {
+    if (phase !== 'exam' || sessionId === null) return
+    const exam: SavedExam = {
+      sessionId, problems, answers, flagged: [...flagged], currentIdx, startedAt,
+    }
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(exam))
+  }, [phase, sessionId, problems, answers, flagged, currentIdx, startedAt])
 
   const startExam = useCallback(async () => {
     setPhase('loading')
     setAnswers({})
     setFlagged(new Set())
     setCurrentIdx(0)
-    setTimeLeft(EXAM_SECONDS)
+    setConfirming(false)
     setResult(null)
     try {
       const data = await api.startMockExam(nQuestions)
       setSessionId(data.session_id)
       setProblems(data.problems)
-      startTime.current = Date.now()
+      setStartedAt(Date.now())
+      setNow(Date.now())
       setPhase('exam')
-      timerRef.current = setInterval(() => {
-        setTimeLeft(prev => {
-          if (prev <= 1) {
-            stopTimer()
-            return 0
-          }
-          return prev - 1
-        })
-      }, 1000)
     } catch (e) {
       setError(String(e))
       setPhase('error')
@@ -76,31 +96,27 @@ export default function MockExam() {
 
   const submitExam = useCallback(async () => {
     if (sessionId === null) return
-    stopTimer()
     setPhase('grading')
-    const elapsed = Math.floor((Date.now() - startTime.current) / 1000)
-    const answerList = problems.map(p => ({
-      item_id: p.item_id,
-      user_answer: answers[p.item_id] ?? '',
+    const answerList = problems.map(problem => ({
+      item_id: problem.item_id,
+      user_answer: answers[problem.item_id] ?? '',
     }))
     try {
-      const res = await api.gradeMockExam(sessionId, answerList, elapsed)
-      setResult(res)
+      setResult(await api.gradeMockExam(sessionId, answerList, elapsed))
+      sessionStorage.removeItem(STORAGE_KEY)
       setPhase('results')
     } catch (e) {
       setError(String(e))
       setPhase('error')
     }
-  }, [sessionId, problems, answers])
+  }, [sessionId, problems, answers, elapsed])
 
   // Auto-submit when time runs out
   useEffect(() => {
-    if (timeLeft === 0 && phase === 'exam') {
+    if (phase === 'exam' && timeLeft === 0) {
       submitExam()
     }
   }, [timeLeft, phase, submitExam])
-
-  useEffect(() => () => stopTimer(), [])
 
   const toggleFlag = (itemId: number) => {
     setFlagged(prev => {
@@ -117,7 +133,8 @@ export default function MockExam() {
         <h2>Mock Exam</h2>
         <p className="me-desc">
           Simulates the SOA Exam P format: timed, no immediate feedback,
-          all results shown at the end.
+          all results shown at the end. The real exam has five choices per question; these have four.
+          The SOA does not publish a pass mark, so 70% is only a goal.
         </p>
         <div className="me-config">
           <label className="me-label">
@@ -132,7 +149,7 @@ export default function MockExam() {
               <option value={30}>30 (full exam)</option>
             </select>
           </label>
-          <p className="me-hint">Time limit: 3:00:00 (SOA standard)</p>
+          <p className="me-hint">Time limit: {formatTime(examSeconds(nQuestions))} (the pace of the real exam)</p>
         </div>
         <button className="btn-primary me-start" onClick={startExam}>
           Start Exam
@@ -154,23 +171,28 @@ export default function MockExam() {
       <div className="me-error">
         <strong>Error</strong>
         <p>{error}</p>
+        {sessionId !== null && problems.length > 0 && (
+          <button className="btn-primary" onClick={submitExam}>
+            Try submitting again
+          </button>
+        )}
       </div>
     )
   }
 
   if (phase === 'results' && result) {
     const pct = Math.round(result.score * 100)
-    const pass = result.score >= 0.70
+    const reached = result.score >= 0.70
     return (
       <div className="me-results">
-        <div className={`me-score-banner ${pass ? 'pass' : 'fail'}`}>
+        <div className={`me-score-banner ${reached ? 'pass' : 'fail'}`}>
           <span className="me-score-big">{pct}%</span>
           <span className="me-score-label">
             {result.n_correct} / {result.n_total} correct
             &nbsp;·&nbsp;
-            {fmtTime(result.elapsed_s)} elapsed
+            {formatTime(result.elapsed_s)} elapsed
             &nbsp;·&nbsp;
-            {pass ? 'Pass (70% or more)' : 'Below 70%, keep studying'}
+            {reached ? 'At or above the 70% goal' : 'Below the 70% goal'}
           </span>
         </div>
 
@@ -200,12 +222,11 @@ export default function MockExam() {
           <h3>Question review</h3>
           <div className="me-review-list">
             {result.results.map((r, i) => {
-              const prob = problems.find(p => p.item_id === r.item_id)
               return (
                 <div key={r.item_id} className={`me-review-row ${r.is_correct ? 'correct' : 'wrong'}`}>
                   <span className="me-q-num">Q{i + 1}</span>
                   <span className="me-icon">{r.is_correct ? '✓' : '✗'}</span>
-                  <span className="me-concept-name">{prob?.concept_name}</span>
+                  <span className="me-concept-name">{r.concept_name}</span>
                   {!r.is_correct && (
                     <span className="me-answers">
                       Your: <em>{r.user_answer || 'no answer'}</em>
@@ -227,7 +248,8 @@ export default function MockExam() {
 
   const prob = problems[currentIdx]
   const answered = Object.keys(answers).length
-  const timerClass = timeLeft < 600 ? 'me-timer danger' : timeLeft < 1800 ? 'me-timer warn' : 'me-timer'
+  const blank = problems.length - answered
+  const timerClass = timeLeft < limit / 18 ? 'me-timer danger' : timeLeft < limit / 6 ? 'me-timer warn' : 'me-timer'
 
   return (
     <div className="me-exam">
@@ -238,9 +260,13 @@ export default function MockExam() {
           &nbsp;·&nbsp;
           {answered} answered
         </span>
-        <span className={timerClass}>{fmtTime(timeLeft)}</span>
-        <button className="btn-submit-exam" onClick={submitExam}>
-          Submit Exam
+        <span className={timerClass}>{formatTime(timeLeft)}</span>
+        <button
+          className="btn-submit-exam"
+          onClick={() => (blank > 0 && !confirming ? setConfirming(true) : submitExam())}
+          onBlur={() => setConfirming(false)}
+        >
+          {confirming ? `Submit with ${blank} blank?` : 'Submit Exam'}
         </button>
       </div>
 
@@ -256,7 +282,7 @@ export default function MockExam() {
               flagged.has(p.item_id) ? 'flagged' : '',
             ].filter(Boolean).join(' ')}
             onClick={() => setCurrentIdx(i)}
-            title={`Q${i + 1}: ${p.concept_name}`}
+            aria-label={`Question ${i + 1}`}
           />
         ))}
       </div>
@@ -264,8 +290,6 @@ export default function MockExam() {
       {/* Problem */}
       <div className="me-problem">
         <div className="me-problem-meta">
-          <span className="me-concept-tag">{prob.concept_name}</span>
-          <span className="me-cat-tag">{prob.category}</span>
           <button
             className={`me-flag-btn ${flagged.has(prob.item_id) ? 'active' : ''}`}
             onClick={() => toggleFlag(prob.item_id)}

@@ -54,36 +54,52 @@ def make_mc_choices(
     rng: np.random.Generator,
     decimals: int = 4,
 ) -> list[str]:
-    """Combine correct answer with up to 3 distractor values into 4 shuffled choices.
+    """Mix the correct answer with 3 wrong ones and return them in random order.
 
-    Deduplicates by formatted string. Falls back to random perturbations if
-    fewer than 3 distinct wrong answers are provided.
+    Random values near the answer fill in when there are not enough wrong ones. Options are kept
+    at least 3 units apart in the last decimal, so rounding a step early cannot land on a
+    different option.
     """
     def fmt(x: float) -> str:
         return f"{x:.{decimals}f}"
 
-    target = fmt(correct)
-    candidates: list[str] = []
+    def too_close(option: str, other: str) -> bool:
+        if option == other:
+            return True
+        return decimals >= 3 and round(abs(float(option) - float(other)) * 10**decimals) < 3
 
-    for w in wrongs:
-        s = fmt(w)
-        if s != target and s not in candidates:
-            candidates.append(s)
-        if len(candidates) == 3:
-            break
+    options = [fmt(correct)]
+
+    def add(value: float) -> None:
+        option = fmt(value)
+        if not any(too_close(option, other) for other in options):
+            options.append(option)
+
+    for wrong in wrongs:
+        if len(options) < 4:
+            add(wrong)
 
     scale = max(abs(correct), 0.01)
     attempts = 0
-    while len(candidates) < 3 and attempts < 200:
-        perturbed = correct + rng.uniform(-0.6, 0.6) * scale
-        s = fmt(perturbed)
-        if s != target and s not in candidates:
-            candidates.append(s)
+    while len(options) < 4 and attempts < 200:
+        value = correct + rng.uniform(-0.6, 0.6) * scale
+        # A probability or a price never has a negative option just because it is small.
+        if value * correct >= 0:
+            add(value)
         attempts += 1
 
-    all_choices = [target] + candidates[:3]
-    order = rng.permutation(4)
-    return [all_choices[i] for i in order]
+    return [options[i] for i in rng.permutation(4)]
+
+
+def answer_key(problem: Problem) -> str:
+    """The option that is right, written exactly as it is shown.
+
+    Comparing numbers instead would accept a wrong option close to the answer, like 0.0872 for
+    0.0873.
+    """
+    if not problem.choices:
+        return f"{problem.correct_answer:.4f}"
+    return min(problem.choices, key=lambda c: abs(float(c) - problem.correct_answer))
 
 
 # Import all submodules so their @register decorators run at import time.

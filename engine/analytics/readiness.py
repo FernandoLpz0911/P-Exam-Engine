@@ -15,12 +15,22 @@ from datetime import datetime, timezone
 from engine.db.connection import get_connection
 from engine.db.dao import Concept
 
-# SOA Exam P weight band midpoints per category
+# Middle of each range in the January 2027 Exam P syllabus. A test keeps them inside it.
 BAND_WEIGHT: dict[str, float] = {
-    "general": 0.135,       # midpoint of [0.10, 0.17]
-    "univariate": 0.435,    # midpoint of [0.40, 0.47]
-    "multivariate": 0.435,  # midpoint of [0.40, 0.47]
+    "general": 0.265,       # 23 to 30%
+    "univariate": 0.47,     # 44 to 50%
+    "multivariate": 0.265,  # 23 to 30%
 }
+
+
+def questions_per_category(n: int) -> dict[str, int]:
+    """Split n mock questions by syllabus weight. The parts always add up to n."""
+    exact = {cat: n * weight / sum(BAND_WEIGHT.values()) for cat, weight in BAND_WEIGHT.items()}
+    counts = {cat: int(share) for cat, share in exact.items()}
+    largest_left_over = sorted(exact, key=lambda cat: counts[cat] - exact[cat])
+    for cat in largest_left_over[:n - sum(counts.values())]:
+        counts[cat] += 1
+    return counts
 
 
 def _fsrs_p_correct(concept_id: str) -> float:
